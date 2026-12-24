@@ -60,8 +60,17 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
 .login-error{display:none;background:#7f1d1d;color:#fecaca;border-radius:11px;padding:11px 13px;font-weight:700;margin-bottom:14px;font-size:14px}
 .login-error.show{display:block}
 .login-note{color:var(--muted);font-size:12px;text-align:center;margin:16px 0 0}
+.login-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;font-weight:800;letter-spacing:1px;margin:18px 0 12px}
+.login-divider:before,.login-divider:after{content:"";flex:1;height:1px;background:var(--line)}
+.login-card .btn.viewonly-btn{background:transparent;border:1px solid var(--blue);color:#7dd3fc}
+.view-badge{display:none;padding:7px 13px;border-radius:999px;background:#075985;border:1px solid #38bdf8;font-size:13px;font-weight:800;color:#e0f2fe}
+html.viewonly .view-badge{display:inline-block}
+html.viewonly .edit-only{display:none!important}
+#loginSwitchBtn{display:none}
+html.viewonly #loginSwitchBtn{display:inline-block}
+.pill.static{cursor:default}
 </style>
-<script>try{if(!localStorage.getItem('tiffot_login_v1'))document.documentElement.classList.add('locked')}catch(e){document.documentElement.classList.add('locked')}</script>
+<script>try{var _sess=JSON.parse(localStorage.getItem('tiffot_login_v1')||'null');if(!_sess)document.documentElement.classList.add('locked');else if(_sess.mode==='view')document.documentElement.classList.add('viewonly')}catch(e){document.documentElement.classList.add('locked')}</script>
 </head>
 <body>
 <div id="loginScreen">
@@ -72,8 +81,10 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
     <div class="login-error" id="loginError" role="alert">Wrong username or password. Try again.</div>
     <label>Username<input id="loginUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="Username"></label>
     <label>Password<input id="loginPass" name="password" type="password" autocomplete="current-password" required placeholder="Password"></label>
-    <button class="btn" type="submit">Login</button>
-    <p class="login-note">Only authorised TiFFOT users. This device stays logged in until you tap Logout.</p>
+    <button class="btn" type="submit">Login — Edit Access</button>
+    <div class="login-divider">OR</div>
+    <button class="btn viewonly-btn" type="button" onclick="enterViewOnly()">👁 View Only — No Password</button>
+    <p class="login-note">Login users can add / edit data. View Only can see everything and download Excel, but cannot change anything.</p>
   </form>
 </div>
 <header><div class="wrap">
@@ -82,10 +93,12 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
     <div><h1>TiFFOT</h1><div>Driver &amp; Labour</div><div class="sub">WASTE MANAGEMENT COMPANY</div></div>
     <div class="sp"></div>
     <span class="sync" id="syncStatus">☁️ Connecting…</span>
+    <span class="view-badge" id="viewBadge">👁 View Only</span>
     <button class="btn white" onclick="exportExcel()">📄 Excel Export</button>
-    <button class="btn ghost" onclick="backup()">Backup</button>
-    <label class="btn ghost" style="display:inline-block">Restore<input type="file" accept=".json" hidden onchange="restore(this)"></label>
-    <button class="btn ghost" type="button" onclick="logout()">Logout</button>
+    <button class="btn ghost edit-only" onclick="backup()">Backup</button>
+    <label class="btn ghost edit-only" style="display:inline-block">Restore<input type="file" accept=".json" hidden onchange="restore(this)"></label>
+    <button class="btn" id="loginSwitchBtn" type="button" onclick="goLogin()">Login</button>
+    <button class="btn ghost edit-only" type="button" onclick="logout()">Logout</button>
   </div>
   <div class="monthbar"><button onclick="moveMonth(-1)">‹</button><b id="monthName"></b><button onclick="moveMonth(1)">›</button></div>
   <div class="stats">
@@ -105,13 +118,13 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
 
 <section id="tab-attendance" class="panel on"><div class="card">
   <div class="row"><div><h2>Attendance</h2><p class="hint" id="attHint"></p></div><div class="sp"></div>
-  <button class="btn" onclick="markAllPresent()">✓ Mark all present</button></div>
+  <button class="btn edit-only" onclick="markAllPresent()">✓ Mark all present</button></div>
   <div class="cal" id="calendar"></div>
   <div id="attList"></div>
 </div></section>
 
 <section id="tab-trips" class="panel">
-  <div class="card"><h2>Add Trip</h2><p class="hint">Collection / transport trip details.</p>
+  <div class="card edit-only"><h2>Add Trip</h2><p class="hint">Collection / transport trip details.</p>
     <form id="tripForm"><div class="grid">
       <label>Date<input type="date" id="tDate" required></label>
       <label>Driver<select id="tDriver"></select></label>
@@ -130,8 +143,8 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
   <div class="card"><h2>Salary — <span class="monthLabel"></span></h2>
   <p class="hint">Earned = present days × daily wage + OT hours × (daily wage ÷ 8). Half day = 0.5 day. Balance = earned − paid/advance.</p>
   <div id="salaryTable"></div></div>
-  <div class="card"><h2>Add Payment / Advance</h2>
-    <form id="payForm"><div class="grid">
+  <div class="card"><h2 id="payCardTitle">Add Payment / Advance</h2>
+    <form id="payForm" class="edit-only"><div class="grid">
       <label>Date<input type="date" id="pDate" required></label>
       <label>Worker<select id="pWorker"></select></label>
       <label>Type<select id="pType"><option>Payment</option><option>Advance</option></select></label>
@@ -144,14 +157,14 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
 
 <section id="tab-workers" class="panel">
   <div class="card"><h2>♻️ Recycling Teams</h2><p class="hint">Plastic, paper, metal teams and collection areas.</p>
-    <form id="teamForm"><div class="grid">
+    <form id="teamForm" class="edit-only"><div class="grid">
       <label>Team name<input id="teamName" placeholder="Plastic Team" required></label>
       <label>Collection area<input id="teamArea" placeholder="Paravur"></label>
     </div><p><button class="btn">+ Add Team</button></p></form>
     <div id="teamList"></div>
   </div>
-  <div class="card"><h2>Add Worker</h2><p class="hint">Driver or labour, with daily wage.</p>
-    <form id="workerForm"><div class="grid">
+  <div class="card"><h2 id="workerCardTitle">Add Worker</h2><p class="hint edit-only">Driver or labour, with daily wage.</p>
+    <form id="workerForm" class="edit-only"><div class="grid">
       <label>Name<input id="wName" placeholder="Worker name" required></label>
       <label>Role<select id="wRole"><option>Driver</option><option>Labour</option></select></label>
       <label>Team<select id="wTeam"></select></label>
@@ -168,6 +181,27 @@ html.locked #loginScreen{display:flex;min-height:100vh;align-items:center;justif
 <script>
 /* ---- Login (UI protection only; only SHA-256 hashes are stored, never plain passwords) ---- */
 const LOGIN_KEY='tiffot_login_v1';
+let ACCESS_MODE='edit';
+try{const _s=JSON.parse(localStorage.getItem(LOGIN_KEY)||'null');if(_s&&_s.mode==='view')ACCESS_MODE='view'}catch(e){}
+function isViewOnly(){return ACCESS_MODE==='view'}
+function canWrite(){return !isViewOnly()&&!document.documentElement.classList.contains('locked')}
+function setSession(mode){ACCESS_MODE=mode;try{localStorage.setItem(LOGIN_KEY,JSON.stringify({t:Date.now(),mode:mode}))}catch(e){}}
+function updateAccessUI(){
+ document.documentElement.classList.toggle('viewonly',isViewOnly());
+ const pt=document.getElementById('payCardTitle');if(pt)pt.textContent=isViewOnly()?'Payments / Advances':'Add Payment / Advance';
+ const wt=document.getElementById('workerCardTitle');if(wt)wt.textContent=isViewOnly()?'Workers':'Add Worker';
+ if(typeof render==='function')render()}
+function enterViewOnly(){
+ setSession('view');
+ document.getElementById('loginError').classList.remove('show');
+ document.documentElement.classList.remove('locked');
+ updateAccessUI()}
+function goLogin(){
+ try{localStorage.removeItem(LOGIN_KEY)}catch(e){}
+ ACCESS_MODE='edit';document.documentElement.classList.remove('viewonly');
+ document.documentElement.classList.add('locked');
+ const pass=document.getElementById('loginPass');if(pass)pass.value='';
+ const user=document.getElementById('loginUser');if(user)setTimeout(()=>user.focus(),50)}
 const LOGIN_USER_HASH='5246912217e61101a3f148ca9b8946c89c7da00e81c0739b778f339536259093';
 const LOGIN_PASS_HASHES=[
  '76b2f2bf5259d2e7dff55ea00736ae02c3c4ac4bd01372950f4e312e7be17ab5',
@@ -205,6 +239,7 @@ function checkLogin(username,password){
  return sha256Hex(u)===LOGIN_USER_HASH&&LOGIN_PASS_HASHES.includes(sha256Hex(pw))}
 function logout(){
  try{localStorage.removeItem(LOGIN_KEY)}catch(e){}
+ ACCESS_MODE='edit';document.documentElement.classList.remove('viewonly');
  document.documentElement.classList.add('locked');
  const pass=document.getElementById('loginPass');if(pass)pass.value='';
  const user=document.getElementById('loginUser');if(user)setTimeout(()=>user.focus(),50)}
@@ -213,10 +248,12 @@ document.getElementById('loginForm').addEventListener('submit',function(ev){
  const user=document.getElementById('loginUser').value;
  const pass=document.getElementById('loginPass').value;
  if(checkLogin(user,pass)){
-  try{localStorage.setItem(LOGIN_KEY,JSON.stringify({t:Date.now()}))}catch(e){}
+  setSession('edit');
   document.getElementById('loginError').classList.remove('show');
   document.getElementById('loginPass').value='';
   document.documentElement.classList.remove('locked');
+  updateAccessUI();
+  if(typeof cloudDocEmpty!=='undefined'&&cloudDocEmpty){cloudDocEmpty=false;scheduleCloudSave()}
  }else{
   document.getElementById('loginError').classList.add('show');
   document.getElementById('loginPass').value='';
@@ -239,12 +276,12 @@ function normalize(s){s=s&&typeof s==='object'?s:{};
  trips:Array.isArray(s.trips)?s.trips:[],payments:Array.isArray(s.payments)?s.payments:[]}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.workers)return normalize(s)}catch(e){}
  return {workers:[],teams:[{id:uid(),name:'Plastic Team',area:'Paravur'},{id:uid(),name:'Paper Team',area:''},{id:uid(),name:'Metal Team',area:''}],attendance:{},trips:[],payments:[]}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}render();scheduleCloudSave()}
+function save(){if(isViewOnly()){render();return}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}render();scheduleCloudSave()}
 
 /* ---- Firebase Firestore shared sync: one doc tiffot/sharedData, whole state as JSON ---- */
 const FIREBASE_CONFIG={apiKey:"AIzaSyAJGtKJtv93cushd5zRrWUzj2GiVx2KEZA",authDomain:"tiffot-app.firebaseapp.com",projectId:"tiffot-app",storageBucket:"tiffot-app.firebasestorage.app",messagingSenderId:"1093947045059",appId:"1:1093947045059:web:2872f72a0f4cb314e91e76"};
 const CLIENT_ID=uid()+'-'+Math.random().toString(36).slice(2,8);
-let cloudDoc=null,cloudTimer=null,cloudReady=false,firstCloudSnapshot=true,lastRemoteMs=0,lastToastMs=0;
+let cloudDoc=null,cloudTimer=null,cloudReady=false,firstCloudSnapshot=true,lastRemoteMs=0,lastToastMs=0,cloudDocEmpty=false;
 function setSync(t){const el=document.getElementById('syncStatus');if(el)el.textContent=t}
 function hasData(s){return !!(s.workers.length||s.trips.length||s.payments.length||Object.keys(s.attendance).length)}
 function mergeStates(local,remote){ /* first-sync only: union by id so nothing already entered is lost */
@@ -252,9 +289,9 @@ function mergeStates(local,remote){ /* first-sync only: union by id so nothing a
  return normalize({workers:union(local.workers,remote.workers),teams:union(local.teams,remote.teams),
   attendance:Object.assign({},local.attendance,remote.attendance),
   trips:union(local.trips,remote.trips),payments:union(local.payments,remote.payments)})}
-function scheduleCloudSave(){if(!cloudDoc)return;setSync(navigator.onLine!==false?'☁️ Saving…':'📴 Offline • saved on this device');
+function scheduleCloudSave(){if(!canWrite()||!cloudDoc)return;setSync(navigator.onLine!==false?'☁️ Saving…':'📴 Offline • saved on this device');
  clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,700)}
-function pushCloud(){if(!cloudDoc)return;clearTimeout(cloudTimer);
+function pushCloud(){if(!canWrite()||!cloudDoc)return;clearTimeout(cloudTimer);
  const payload={stateJson:JSON.stringify(state),clientId:CLIENT_ID,updatedAtMs:Date.now()};
  cloudDoc.set(payload).then(()=>{lastRemoteMs=Math.max(lastRemoteMs,payload.updatedAtMs);
   setSync(navigator.onLine!==false?'☁️ Shared • Synced ✓':'📴 Offline • saved on this device')})
@@ -272,9 +309,9 @@ function initCloud(){
   cloudDoc.onSnapshot({includeMetadataChanges:true},snap=>{
    const d=snap.exists?snap.data():null;
    if(firstCloudSnapshot){firstCloudSnapshot=false;cloudReady=true;
-    if(!d||!d.stateJson){pushCloud();return} /* first device seeds the shared doc */
-    let remote;try{remote=normalize(JSON.parse(d.stateJson))}catch(e){pushCloud();return}
-    if(hasData(state)&&JSON.stringify(state)!==JSON.stringify(remote)){
+    if(!d||!d.stateJson){cloudDocEmpty=true;if(canWrite()){cloudDocEmpty=false;pushCloud()}else setSync('👁 View Only • Shared');return} /* first edit-login device seeds the shared doc */
+    let remote;try{remote=normalize(JSON.parse(d.stateJson))}catch(e){if(canWrite())pushCloud();return}
+    if(canWrite()&&hasData(state)&&JSON.stringify(state)!==JSON.stringify(remote)){
      const merged=mergeStates(state,remote);state=merged;
      try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}render();
      if(JSON.stringify(merged)!==JSON.stringify(remote))pushCloud();
@@ -342,29 +379,34 @@ function renderCalendar(){
  document.getElementById('attHint').textContent=dt.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})+' • '+inn+' in, '+abs+' absent';
 }
 function workerRowAtt(w){const a=att(selected,w.id);
- return '<div class="item"><div class="avatar">'+esc(w.name[0]||'?')+'</div><div class="main"><b>'+esc(w.name)+'</b><div class="muted">'+esc(w.role)+' • '+esc(teamName(w.teamId))+'</div></div>'
+ const head='<div class="item"><div class="avatar">'+esc(w.name[0]||'?')+'</div><div class="main"><b>'+esc(w.name)+'</b><div class="muted">'+esc(w.role)+' • '+esc(teamName(w.teamId))+'</div></div>';
+ if(isViewOnly()){
+  const label=a.status==='half'?'Half day':a.status?a.status[0].toUpperCase()+a.status.slice(1):'Not marked';
+  return head+'<span class="pill static '+(a.status?'on-'+a.status:'')+'">'+label+'</span>'
+   +'<span class="muted">OT '+(a.ot||0)+' hrs</span></div>'}
+ return head
  +['present','half','absent'].map(s=>'<button class="pill '+(a.status===s?'on-'+s:'')+'" onclick="setAtt(\''+w.id+'\',\''+s+'\')">'+(s==='half'?'Half day':s[0].toUpperCase()+s.slice(1))+'</button>').join('')
  +'<label style="color:var(--muted)">OT hrs <input class="ot" type="number" min="0" step="0.5" value="'+(a.ot||0)+'" onchange="setOT(\''+w.id+'\',this.value)"></label></div>'}
 function renderAttendance(){const el=document.getElementById('attList');
- if(!state.workers.length){el.innerHTML='<div class="empty">No workers yet.<br><br><button class="btn" onclick="showTab(\'workers\')">Add worker</button></div>';return}
+ if(!state.workers.length){el.innerHTML='<div class="empty">No workers yet.'+(isViewOnly()?'':'<br><br><button class="btn" onclick="showTab(\'workers\')">Add worker</button>')+'</div>';return}
  let h='';const groups=[...state.teams.map(t=>({id:t.id,name:teamName(t.id)})),{id:'',name:'No team'}];
  groups.forEach(g=>{const ws=state.workers.filter(w=>(w.teamId||'')===g.id);if(!ws.length)return;
   h+='<h3 class="teamhead">♻️ '+esc(g.name)+' ('+ws.length+')</h3>'+ws.map(workerRowAtt).join('')});
  el.innerHTML=h}
-function setAtt(wid,status){const k=selected+'_'+wid;const cur=att(selected,wid);
+function setAtt(wid,status){if(isViewOnly())return;const k=selected+'_'+wid;const cur=att(selected,wid);
  state.attendance[k]={status:cur.status===status?'':status,ot:Number(cur.ot||0)};save();toast('Attendance saved ✓')}
-function setOT(wid,v){const k=selected+'_'+wid;const cur=att(selected,wid);
+function setOT(wid,v){if(isViewOnly())return;const k=selected+'_'+wid;const cur=att(selected,wid);
  state.attendance[k]={status:cur.status||'present',ot:Math.max(0,Number(v)||0)};save()}
-function markAllPresent(){state.workers.forEach(w=>{const k=selected+'_'+w.id;
+function markAllPresent(){if(isViewOnly())return;state.workers.forEach(w=>{const k=selected+'_'+w.id;
  state.attendance[k]={status:'present',ot:Number(att(selected,w.id).ot||0)}});save();toast('All marked present ✓')}
 
 function renderTrips(){const trips=state.trips.filter(t=>t.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
  const kg=trips.reduce((s,t)=>s+Number(t.weight||0),0),amt=trips.reduce((s,t)=>s+Number(t.amount||0),0);
  document.getElementById('tripHint').textContent=trips.length+' trips • '+kg.toLocaleString('en-IN')+' kg • '+money(amt);
  document.getElementById('tripList').innerHTML=trips.length?trips.map(t=>
-  '<div class="item"><div class="avatar">🚛</div><div class="main"><b>'+esc(t.from||'—')+' → '+esc(t.to||'—')+'</b><div class="muted">'+esc(t.date)+' • '+esc(workerName(t.driverId))+' • '+esc(t.vehicle)+' • '+esc(t.material)+' • '+Number(t.weight||0)+' kg</div></div><b>'+money(t.amount)+'</b><button class="btn small danger" onclick="delTrip(\''+t.id+'\')">Delete</button></div>').join('')
+  '<div class="item"><div class="avatar">🚛</div><div class="main"><b>'+esc(t.from||'—')+' → '+esc(t.to||'—')+'</b><div class="muted">'+esc(t.date)+' • '+esc(workerName(t.driverId))+' • '+esc(t.vehicle)+' • '+esc(t.material)+' • '+Number(t.weight||0)+' kg</div></div><b>'+money(t.amount)+'</b>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delTrip(\''+t.id+'\')">Delete</button>')+'</div>').join('')
   :'<div class="empty">No trips this month.</div>'}
-function delTrip(id){if(confirm('Delete this trip?')){state.trips=state.trips.filter(t=>t.id!==id);save()}}
+function delTrip(id){if(isViewOnly())return;if(confirm('Delete this trip?')){state.trips=state.trips.filter(t=>t.id!==id);save()}}
 
 function renderSalary(){const el=document.getElementById('salaryTable');
  if(!state.workers.length){el.innerHTML='<div class="empty">Add workers first.</div>'}
@@ -374,21 +416,21 @@ function renderSalary(){const el=document.getElementById('salaryTable');
    return '<tr><td><b>'+esc(w.name)+'</b><br><span class="muted">'+esc(w.role)+' • '+money(w.wage)+'/day</span></td><td>'+esc(teamName(w.teamId))+'</td><td>'+s.days+'</td><td>'+s.ot+'h</td><td>'+money(s.earned)+'</td><td>'+money(s.paid)+'</td><td><b>'+money(s.balance)+'</b></td></tr>'}).join('')
   +'<tr><th>Total</th><th></th><th></th><th></th><th>'+money(tot.earned)+'</th><th>'+money(tot.paid)+'</th><th>'+money(tot.balance)+'</th></tr></table></div>'}
  const pays=state.payments.filter(p=>p.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
- document.getElementById('payList').innerHTML=pays.map(p=>'<div class="item"><div class="main"><b>'+esc(workerName(p.workerId))+' — '+money(p.amount)+'</b><div class="muted">'+esc(p.date)+' • '+esc(p.type)+' • '+esc(p.note)+'</div></div><button class="btn small danger" onclick="delPay(\''+p.id+'\')">Delete</button></div>').join('')}
-function delPay(id){if(confirm('Delete this payment?')){state.payments=state.payments.filter(p=>p.id!==id);save()}}
+ document.getElementById('payList').innerHTML=pays.map(p=>'<div class="item"><div class="main"><b>'+esc(workerName(p.workerId))+' — '+money(p.amount)+'</b><div class="muted">'+esc(p.date)+' • '+esc(p.type)+' • '+esc(p.note)+'</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delPay(\''+p.id+'\')">Delete</button>')+'</div>').join('')}
+function delPay(id){if(isViewOnly())return;if(confirm('Delete this payment?')){state.payments=state.payments.filter(p=>p.id!==id);save()}}
 
 function renderWorkers(){
  document.getElementById('teamList').innerHTML=state.teams.length?state.teams.map(t=>{
   const ws=state.workers.filter(w=>w.teamId===t.id);
   const present=ws.filter(w=>att(iso(new Date()),w.id).status==='present').length;
-  return '<div class="item"><div class="avatar">♻️</div><div class="main"><b>'+esc(t.name)+'</b><div class="muted">'+esc(t.area||'—')+' • '+ws.length+' members • '+present+' present today</div></div><button class="btn small danger" onclick="delTeam(\''+t.id+'\')">Delete</button></div>'}).join('')
+  return '<div class="item"><div class="avatar">♻️</div><div class="main"><b>'+esc(t.name)+'</b><div class="muted">'+esc(t.area||'—')+' • '+ws.length+' members • '+present+' present today</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delTeam(\''+t.id+'\')">Delete</button>')+'</div>'}).join('')
   :'<div class="empty">No teams yet.</div>';
  document.getElementById('workerList').innerHTML=state.workers.length?state.workers.map(w=>
-  '<div class="item"><div class="avatar">'+esc(w.name[0]||'?')+'</div><div class="main"><b>'+esc(w.name)+'</b><div class="muted">'+esc(w.role)+' • '+esc(teamName(w.teamId))+' • '+money(w.wage)+'/day'+(w.phone?' • '+esc(w.phone):'')+'</div></div><button class="btn small danger" onclick="delWorker(\''+w.id+'\')">Delete</button></div>').join('')
+  '<div class="item"><div class="avatar">'+esc(w.name[0]||'?')+'</div><div class="main"><b>'+esc(w.name)+'</b><div class="muted">'+esc(w.role)+' • '+esc(teamName(w.teamId))+' • '+money(w.wage)+'/day'+(w.phone?' • '+esc(w.phone):'')+'</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delWorker(\''+w.id+'\')">Delete</button>')+'</div>').join('')
   :'<div class="empty">No workers yet. Add driver / labour above.</div>'}
-function delTeam(id){if(confirm('Delete team? Workers will move to No team.')){state.teams=state.teams.filter(t=>t.id!==id);
+function delTeam(id){if(isViewOnly())return;if(confirm('Delete team? Workers will move to No team.')){state.teams=state.teams.filter(t=>t.id!==id);
  state.workers.forEach(w=>{if(w.teamId===id)w.teamId=''});save()}}
-function delWorker(id){if(confirm('Delete worker and their attendance/payments?')){state.workers=state.workers.filter(w=>w.id!==id);
+function delWorker(id){if(isViewOnly())return;if(confirm('Delete worker and their attendance/payments?')){state.workers=state.workers.filter(w=>w.id!==id);
  Object.keys(state.attendance).forEach(k=>{if(k.endsWith('_'+id))delete state.attendance[k]});
  state.payments=state.payments.filter(p=>p.workerId!==id);save()}}
 
@@ -405,28 +447,28 @@ function fillSelects(){
   if(keep[id]&&[...el.options].some(o=>o.value===keep[id]))el.value=keep[id]});
 }
 
-document.getElementById('teamForm').onsubmit=e=>{e.preventDefault();
+document.getElementById('teamForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
  state.teams.push({id:uid(),name:teamNameInput(),area:document.getElementById('teamArea').value.trim()});
  e.target.reset();save();toast('Team added ✓')};
 function teamNameInput(){return document.getElementById('teamName').value.trim()}
-document.getElementById('workerForm').onsubmit=e=>{e.preventDefault();
+document.getElementById('workerForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
  state.workers.push({id:uid(),name:document.getElementById('wName').value.trim(),role:document.getElementById('wRole').value,
  teamId:document.getElementById('wTeam').value,wage:Number(document.getElementById('wWage').value)||0,phone:document.getElementById('wPhone').value.trim()});
  e.target.reset();document.getElementById('wWage').value=800;save();toast('Worker added ✓')};
-document.getElementById('tripForm').onsubmit=e=>{e.preventDefault();
+document.getElementById('tripForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
  state.trips.push({id:uid(),date:document.getElementById('tDate').value,driverId:document.getElementById('tDriver').value,
  vehicle:document.getElementById('tVehicle').value.trim(),from:document.getElementById('tFrom').value.trim(),to:document.getElementById('tTo').value.trim(),
  material:document.getElementById('tMaterial').value,weight:Number(document.getElementById('tWeight').value)||0,amount:Number(document.getElementById('tAmount').value)||0});
  e.target.reset();save();toast('Trip saved ✓')};
-document.getElementById('payForm').onsubmit=e=>{e.preventDefault();
+document.getElementById('payForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
  state.payments.push({id:uid(),date:document.getElementById('pDate').value,workerId:document.getElementById('pWorker').value,
  type:document.getElementById('pType').value,amount:Number(document.getElementById('pAmount').value)||0,note:document.getElementById('pNote').value.trim()});
  e.target.reset();save();toast('Payment saved ✓')};
 
 function download(name,content,type){const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function backup(){download('tiffot-backup-'+iso(new Date())+'.json',JSON.stringify(state,null,2),'application/json');toast('Backup downloaded ✓')}
-function restore(input){const f=input.files[0];if(!f)return;f.text().then(t=>{try{const s=JSON.parse(t);
+function backup(){if(isViewOnly())return;download('tiffot-backup-'+iso(new Date())+'.json',JSON.stringify(state,null,2),'application/json');toast('Backup downloaded ✓')}
+function restore(input){if(isViewOnly())return;const f=input.files[0];if(!f)return;f.text().then(t=>{try{const s=JSON.parse(t);
  if(!s.workers||!s.teams)throw 0;state=normalize(s);save();toast('Data restored ✓')}catch(e){alert('Wrong backup file')}})}
 
 function xesc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
@@ -448,7 +490,7 @@ function exportExcel(){
   +sheet('Workers',workers)+sheet('Teams',teams)+sheet('Attendance',attRows)+sheet('Trips',trips)+sheet('Salary',salary)+sheet('Payments',pays)+'</Workbook>';
  download('TiFFOT-'+month+'.xls',xml,'application/vnd.ms-excel');toast('Excel downloaded ✓')}
 
-render();
+updateAccessUI();
 initCloud();
 </script>
 </body>
