@@ -69,9 +69,17 @@ html.viewonly .edit-only{display:none!important}
 #loginSwitchBtn{display:none}
 html.viewonly #loginSwitchBtn{display:inline-block}
 .pill.static{cursor:default}
+.stock-qty{font-size:24px;font-weight:900;color:#bbf7d0;white-space:nowrap}
+.stock-qty small{font-size:13px;color:var(--muted)}
+.item.low{border-color:var(--amber);background:#2a2110}
+.item.out{border-color:var(--red);background:#2a1212}
+.badge-low{background:var(--amber);color:#111;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:900}
+.badge-out{background:var(--red);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:900}
+.move-in{color:#4ade80;font-weight:900}.move-out{color:#f87171;font-weight:900}.move-adj{color:#fbbf24;font-weight:900}
+.searchbox{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#081c13;color:var(--text);font-size:16px;margin-bottom:6px}
 </style>
 <script>try{var _sess=JSON.parse(localStorage.getItem('tiffot_login_v1')||'null');if(!_sess)document.documentElement.classList.add('locked');else if(_sess.mode==='view')document.documentElement.classList.add('viewonly')}catch(e){document.documentElement.classList.add('locked')}</script>
-</head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#052e22"><link rel="icon" href="icon-192.png"></head>
 <body>
 <div id="loginScreen">
   <form class="login-card" id="loginForm" autocomplete="on">
@@ -112,6 +120,7 @@ html.viewonly #loginSwitchBtn{display:inline-block}
 <nav class="tabs">
   <button data-tab="attendance" class="on" onclick="showTab('attendance')">📅 Attendance</button>
   <button data-tab="trips" onclick="showTab('trips')">🚛 Trips</button>
+  <button data-tab="stock" onclick="showTab('stock')">📦 Stock</button>
   <button data-tab="salary" onclick="showTab('salary')">💰 Salary</button>
   <button data-tab="workers" onclick="showTab('workers')">👥 Workers &amp; Teams</button>
 </nav>
@@ -137,6 +146,34 @@ html.viewonly #loginSwitchBtn{display:inline-block}
     </div><p><button class="btn">+ Save Trip</button></p></form>
   </div>
   <div class="card"><h2>Trips — <span class="monthLabel"></span></h2><p class="hint" id="tripHint"></p><div id="tripList"></div></div>
+</section>
+
+<section id="tab-stock" class="panel">
+  <div class="card edit-only"><h2 id="stockFormTitle">Add Stock Item</h2><p class="hint">Item in godown / yard. Current stock = qty available now.</p>
+    <form id="stockForm"><div class="grid">
+      <label>Item name<input id="sName" placeholder="Plastic bottles / Bags / Gloves" required></label>
+      <label>Category / Material<input id="sCategory" list="stockCats" placeholder="Plastic"><datalist id="stockCats"><option>Plastic</option><option>Paper</option><option>Metal</option><option>Glass</option><option>E-waste</option><option>Mixed waste</option><option>Packing</option><option>Safety</option><option>Other</option></datalist></label>
+      <label>Unit<select id="sUnit"><option value="kg">kg</option><option value="pcs">pcs</option><option value="bag">bag</option></select></label>
+      <label>Current stock qty<input type="number" min="0" step="0.1" id="sQty" value="0" required></label>
+      <label>Low stock alert below<input type="number" min="0" step="0.1" id="sLow" value="10"></label>
+    </div><p class="row"><button class="btn" id="stockSaveBtn">+ Add Item</button>
+    <button class="btn ghost" type="button" id="stockCancelBtn" style="display:none" onclick="cancelStockEdit()">Cancel edit</button></p></form>
+  </div>
+  <div class="card edit-only" id="stockMoveCard"><h2>Stock In / Stock Out</h2><p class="hint">Stock came = In. Stock went / sold / used = Out.</p>
+    <form id="stockMoveForm"><div class="grid">
+      <label>Item<select id="mItem"></select></label>
+      <label>Type<select id="mType" onchange="stockMoveTypeChanged()"><option value="in">📥 Stock In</option><option value="out">📤 Stock Out</option></select></label>
+      <label>Qty<input type="number" min="0.1" step="0.1" id="mQty" required placeholder="0"></label>
+      <label>Date<input type="date" id="mDate" required></label>
+      <label><span id="mPartyLabel">From (came from)</span><input id="mParty" placeholder="Supplier / collection / person"></label>
+      <label>Note<input id="mNote" placeholder="Bill no / vehicle / remark"></label>
+    </div><p><button class="btn" id="stockMoveBtn">+ Save Stock In</button></p></form>
+  </div>
+  <div class="card"><h2>📦 Stock</h2><p class="hint" id="stockHint"></p>
+    <input class="searchbox" id="stockSearch" type="search" placeholder="🔍 Search item / category…" oninput="renderStock()">
+    <div id="stockList"></div>
+  </div>
+  <div class="card"><h2>Stock History</h2><p class="hint">Latest stock in / out first.</p><div id="stockHistory"></div></div>
 </section>
 
 <section id="tab-salary" class="panel">
@@ -273,9 +310,10 @@ let selected=iso(new Date());
 function normalize(s){s=s&&typeof s==='object'?s:{};
  return {workers:Array.isArray(s.workers)?s.workers:[],teams:Array.isArray(s.teams)?s.teams:[],
  attendance:s.attendance&&typeof s.attendance==='object'?s.attendance:{},
- trips:Array.isArray(s.trips)?s.trips:[],payments:Array.isArray(s.payments)?s.payments:[]}}
+ trips:Array.isArray(s.trips)?s.trips:[],payments:Array.isArray(s.payments)?s.payments:[],
+ stockItems:Array.isArray(s.stockItems)?s.stockItems:[],stockHistory:Array.isArray(s.stockHistory)?s.stockHistory:[]}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.workers)return normalize(s)}catch(e){}
- return {workers:[],teams:[{id:uid(),name:'Plastic Team',area:'Paravur'},{id:uid(),name:'Paper Team',area:''},{id:uid(),name:'Metal Team',area:''}],attendance:{},trips:[],payments:[]}}
+ return {workers:[],teams:[{id:uid(),name:'Plastic Team',area:'Paravur'},{id:uid(),name:'Paper Team',area:''},{id:uid(),name:'Metal Team',area:''}],attendance:{},trips:[],payments:[],stockItems:[],stockHistory:[]}}
 function save(){if(isViewOnly()){render();return}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}render();scheduleCloudSave()}
 
 /* ---- Firebase Firestore shared sync: one doc tiffot/sharedData, whole state as JSON ---- */
@@ -283,12 +321,13 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyAJGtKJtv93cushd5zRrWUzj2GiVx2KEZA",authDoma
 const CLIENT_ID=uid()+'-'+Math.random().toString(36).slice(2,8);
 let cloudDoc=null,cloudTimer=null,cloudReady=false,firstCloudSnapshot=true,lastRemoteMs=0,lastToastMs=0,cloudDocEmpty=false;
 function setSync(t){const el=document.getElementById('syncStatus');if(el)el.textContent=t}
-function hasData(s){return !!(s.workers.length||s.trips.length||s.payments.length||Object.keys(s.attendance).length)}
+function hasData(s){return !!(s.workers.length||s.trips.length||s.payments.length||(s.stockItems&&s.stockItems.length)||(s.stockHistory&&s.stockHistory.length)||Object.keys(s.attendance).length)}
 function mergeStates(local,remote){ /* first-sync only: union by id so nothing already entered is lost */
  const union=(a,b)=>{const m=new Map();a.forEach(x=>m.set(x.id,x));b.forEach(x=>m.set(x.id,x));return[...m.values()]};
  return normalize({workers:union(local.workers,remote.workers),teams:union(local.teams,remote.teams),
   attendance:Object.assign({},local.attendance,remote.attendance),
-  trips:union(local.trips,remote.trips),payments:union(local.payments,remote.payments)})}
+  trips:union(local.trips,remote.trips),payments:union(local.payments,remote.payments),
+  stockItems:union(local.stockItems||[],remote.stockItems||[]),stockHistory:union(local.stockHistory||[],remote.stockHistory||[])})}
 function scheduleCloudSave(){if(!canWrite()||!cloudDoc)return;setSync(navigator.onLine!==false?'☁️ Saving…':'📴 Offline • saved on this device');
  clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,700)}
 function pushCloud(){if(!canWrite()||!cloudDoc)return;clearTimeout(cloudTimer);
@@ -362,7 +401,7 @@ function render(){
  const trips=state.trips.filter(t=>t.date.startsWith(month));
  document.getElementById('stTrips').textContent=trips.length;
  document.getElementById('stBalance').textContent=money(state.workers.reduce((s,w)=>s+salaryFor(w).balance,0));
- renderCalendar();renderAttendance();renderTrips();renderSalary();renderWorkers();fillSelects();
+ renderCalendar();renderAttendance();renderTrips();renderStock();renderSalary();renderWorkers();fillSelects();
 }
 function renderCalendar(){
  const[y,m]=month.split('-').map(Number);const first=new Date(y,m-1,1);
@@ -435,7 +474,7 @@ function delWorker(id){if(isViewOnly())return;if(confirm('Delete worker and thei
  state.payments=state.payments.filter(p=>p.workerId!==id);save()}}
 
 function fillSelects(){
- const keep={};['wTeam','tDriver','pWorker'].forEach(id=>keep[id]=document.getElementById(id).value);
+ const keep={};['wTeam','tDriver','pWorker','mItem'].forEach(id=>keep[id]=document.getElementById(id).value);
  document.getElementById('wTeam').innerHTML='<option value="">No team</option>'+state.teams.map(t=>'<option value="'+t.id+'">'+esc(teamName(t.id))+'</option>').join('');
  const drivers=state.workers.filter(w=>w.role==='Driver');const list=drivers.length?drivers:state.workers;
  document.getElementById('tDriver').innerHTML=list.map(w=>'<option value="'+w.id+'">'+esc(w.name)+'</option>').join('')||'<option value="">Add driver first</option>';
@@ -443,7 +482,9 @@ function fillSelects(){
  const today=iso(new Date());
  if(!document.getElementById('tDate').value)document.getElementById('tDate').value=today;
  if(!document.getElementById('pDate').value)document.getElementById('pDate').value=today;
- ['wTeam','tDriver','pWorker'].forEach(id=>{const el=document.getElementById(id);
+ document.getElementById('mItem').innerHTML=state.stockItems.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+fmtQty(i.qty)+' '+esc(i.unit)+')</option>').join('')||'<option value="">Add stock item first</option>';
+ if(!document.getElementById('mDate').value)document.getElementById('mDate').value=today;
+ ['wTeam','tDriver','pWorker','mItem'].forEach(id=>{const el=document.getElementById(id);
   if(keep[id]&&[...el.options].some(o=>o.value===keep[id]))el.value=keep[id]});
 }
 
@@ -465,6 +506,96 @@ document.getElementById('payForm').onsubmit=e=>{e.preventDefault();if(isViewOnly
  type:document.getElementById('pType').value,amount:Number(document.getElementById('pAmount').value)||0,note:document.getElementById('pNote').value.trim()});
  e.target.reset();save();toast('Payment saved ✓')};
 
+
+/* ---- Stock ---- */
+let editingStockId='';
+function fmtQty(n){n=Number(n||0);return (Math.round(n*10)/10).toLocaleString('en-IN')}
+function stockItem(id){return state.stockItems.find(i=>i.id===id)}
+function isLow(i){return Number(i.qty)<=0||(Number(i.lowAt)>0&&Number(i.qty)<=Number(i.lowAt))}
+function renderStock(){
+ const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase();
+ const items=state.stockItems.filter(i=>!q||(i.name+' '+(i.category||'')).toLowerCase().includes(q))
+  .slice().sort((a,b)=>(isLow(b)-isLow(a))||a.name.localeCompare(b.name));
+ const low=state.stockItems.filter(isLow).length;
+ document.getElementById('stockHint').textContent=state.stockItems.length+' items total'+(low?' • ⚠️ '+low+' low / out of stock':' • stock OK ✓')+(q?' • showing '+items.length:'');
+ document.getElementById('stockList').innerHTML=items.length?items.map(i=>{
+  const out=Number(i.qty)<=0,lowI=!out&&isLow(i);
+  return '<div class="item '+(out?'out':lowI?'low':'')+'"><div class="avatar">📦</div><div class="main"><b>'+esc(i.name)+'</b> '
+   +(out?'<span class="badge-out">OUT OF STOCK</span>':lowI?'<span class="badge-low">⚠️ LOW STOCK</span>':'')
+   +'<div class="muted">'+esc(i.category||'—')+(Number(i.lowAt)>0?' • alert below '+fmtQty(i.lowAt)+' '+esc(i.unit):'')+'</div></div>'
+   +'<div class="stock-qty">'+fmtQty(i.qty)+' <small>'+esc(i.unit)+'</small></div>'
+   +(isViewOnly()?'':'<button class="btn small" onclick="presetStockMove(\''+i.id+'\',\'in\')">📥 In</button>'
+     +'<button class="btn small blue" onclick="presetStockMove(\''+i.id+'\',\'out\')">📤 Out</button>'
+     +'<button class="btn small ghost" onclick="editStockItem(\''+i.id+'\')">Edit</button>'
+     +'<button class="btn small danger" onclick="delStockItem(\''+i.id+'\')">Delete</button>')
+   +'</div>'}).join('')
+  :'<div class="empty">'+(state.stockItems.length?'No item matches search.':'No stock items yet.'+(isViewOnly()?'':' Add item above.'))+'</div>';
+ const hist=state.stockHistory.filter(h=>!q||(h.itemName||'').toLowerCase().includes(q))
+  .slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.id).localeCompare(String(a.id))).slice(0,100);
+ document.getElementById('stockHistory').innerHTML=hist.length?hist.map(h=>{
+  const lbl=h.type==='in'?'<span class="move-in">📥 IN +'+fmtQty(h.qty)+'</span>'
+   :h.type==='out'?'<span class="move-out">📤 OUT −'+fmtQty(h.qty)+'</span>'
+   :'<span class="move-adj">✏️ SET '+fmtQty(h.qty)+'</span>';
+  return '<div class="item"><div class="main"><b>'+esc(h.itemName)+'</b> '+lbl+' <span class="muted">'+esc(h.unit||'')+'</span>'
+   +'<div class="muted">'+esc(h.date)+(h.party?' • '+(h.type==='out'?'To: ':'From: ')+esc(h.party):'')+(h.note?' • '+esc(h.note):'')+'</div></div>'
+   +(h.balanceAfter!==undefined&&h.balanceAfter!==null?'<div class="muted">Balance<br><b style="color:var(--text)">'+fmtQty(h.balanceAfter)+' '+esc(h.unit||'')+'</b></div>':'')
+   +'</div>'}).join('')
+  :'<div class="empty">No stock in / out yet.</div>';
+}
+function stockMoveTypeChanged(){const t=document.getElementById('mType').value;
+ document.getElementById('mPartyLabel').textContent=t==='out'?'To (went to)':'From (came from)';
+ document.getElementById('stockMoveBtn').textContent=t==='out'?'+ Save Stock Out':'+ Save Stock In'}
+function presetStockMove(id,type){if(isViewOnly())return;fillSelects();
+ document.getElementById('mItem').value=id;document.getElementById('mType').value=type;stockMoveTypeChanged();
+ document.getElementById('stockMoveCard').scrollIntoView({behavior:'smooth',block:'center'});
+ setTimeout(()=>document.getElementById('mQty').focus(),350)}
+function editStockItem(id){if(isViewOnly())return;const i=stockItem(id);if(!i)return;editingStockId=id;
+ document.getElementById('sName').value=i.name;document.getElementById('sCategory').value=i.category||'';
+ document.getElementById('sUnit').value=i.unit||'kg';document.getElementById('sQty').value=i.qty;
+ document.getElementById('sLow').value=i.lowAt??10;
+ document.getElementById('stockFormTitle').textContent='Edit Stock Item';
+ document.getElementById('stockSaveBtn').textContent='Save Changes';
+ document.getElementById('stockCancelBtn').style.display='';
+ document.getElementById('stockForm').scrollIntoView({behavior:'smooth',block:'center'})}
+function cancelStockEdit(){editingStockId='';document.getElementById('stockForm').reset();
+ document.getElementById('sQty').value=0;document.getElementById('sLow').value=10;
+ document.getElementById('stockFormTitle').textContent='Add Stock Item';
+ document.getElementById('stockSaveBtn').textContent='+ Add Item';
+ document.getElementById('stockCancelBtn').style.display='none'}
+function delStockItem(id){if(isViewOnly())return;const i=stockItem(id);if(!i)return;
+ if(confirm('Delete stock item "'+i.name+'"? Its history will stay in Stock History.')){
+  state.stockItems=state.stockItems.filter(x=>x.id!==id);if(editingStockId===id)cancelStockEdit();save();toast('Item deleted')}}
+document.getElementById('stockForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
+ const name=document.getElementById('sName').value.trim();if(!name)return;
+ const data={name,category:document.getElementById('sCategory').value.trim(),
+  unit:document.getElementById('sUnit').value,
+  qty:Math.max(0,Number(document.getElementById('sQty').value)||0),
+  lowAt:Math.max(0,Number(document.getElementById('sLow').value)||0)};
+ if(editingStockId){const i=stockItem(editingStockId);if(!i){cancelStockEdit();return}
+  const oldQty=Number(i.qty);Object.assign(i,data);
+  if(oldQty!==data.qty)state.stockHistory.push({id:uid(),itemId:i.id,itemName:i.name,type:'adjust',
+   qty:data.qty,unit:i.unit,date:iso(new Date()),party:'',note:'Stock corrected (was '+fmtQty(oldQty)+' '+i.unit+')',balanceAfter:data.qty});
+  cancelStockEdit();save();toast('Item updated ✓')}
+ else{const item={id:uid(),...data};state.stockItems.push(item);
+  if(data.qty>0)state.stockHistory.push({id:uid(),itemId:item.id,itemName:item.name,type:'in',
+   qty:data.qty,unit:item.unit,date:iso(new Date()),party:'Opening stock',note:'',balanceAfter:data.qty});
+  e.target.reset();document.getElementById('sQty').value=0;document.getElementById('sLow').value=10;
+  save();toast('Stock item added ✓')}};
+document.getElementById('stockMoveForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
+ const i=stockItem(document.getElementById('mItem').value);
+ if(!i){alert('Add a stock item first');return}
+ const type=document.getElementById('mType').value;
+ const qty=Number(document.getElementById('mQty').value)||0;
+ if(qty<=0){alert('Enter qty');return}
+ if(type==='out'&&qty>Number(i.qty)){alert('Not enough stock. Available: '+fmtQty(i.qty)+' '+i.unit);return}
+ i.qty=Math.round((Number(i.qty)+(type==='in'?qty:-qty))*10)/10;
+ state.stockHistory.push({id:uid(),itemId:i.id,itemName:i.name,type,qty,unit:i.unit,
+  date:document.getElementById('mDate').value||iso(new Date()),
+  party:document.getElementById('mParty').value.trim(),note:document.getElementById('mNote').value.trim(),
+  balanceAfter:i.qty});
+ document.getElementById('mQty').value='';document.getElementById('mParty').value='';document.getElementById('mNote').value='';
+ save();toast(type==='in'?'Stock In saved ✓':'Stock Out saved ✓')};
+
 function download(name,content,type){const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function backup(){if(isViewOnly())return;download('tiffot-backup-'+iso(new Date())+'.json',JSON.stringify(state,null,2),'application/json');toast('Backup downloaded ✓')}
@@ -485,13 +616,17 @@ function exportExcel(){
   ...state.workers.map(w=>{const s=salaryFor(w);return[w.name,w.role,teamName(w.teamId),w.wage,s.days,s.ot,Math.round(s.earned),Math.round(s.paid),Math.round(s.balance)]})];
  const pays=[['Date','Worker','Type','Amount','Note'],
   ...state.payments.filter(p=>p.date.startsWith(month)).map(p=>[p.date,workerName(p.workerId),p.type,Number(p.amount),p.note||''])];
+ const stock=[['Item','Category / Material','Unit','Current Stock','Low Alert Below','Status'],
+  ...state.stockItems.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>[i.name,i.category||'',i.unit,Number(i.qty),Number(i.lowAt||0),Number(i.qty)<=0?'Out of stock':isLow(i)?'Low stock':'OK'])];
+ const stockHist=[['Date','Item','Type','Qty','Unit','From / To','Note','Balance After'],
+  ...state.stockHistory.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(h=>[h.date,h.itemName,h.type==='in'?'Stock In':h.type==='out'?'Stock Out':'Corrected',Number(h.qty),h.unit||'',h.party||'',h.note||'',h.balanceAfter??''])];
  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
   +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
-  +sheet('Workers',workers)+sheet('Teams',teams)+sheet('Attendance',attRows)+sheet('Trips',trips)+sheet('Salary',salary)+sheet('Payments',pays)+'</Workbook>';
+  +sheet('Workers',workers)+sheet('Teams',teams)+sheet('Attendance',attRows)+sheet('Trips',trips)+sheet('Salary',salary)+sheet('Payments',pays)+sheet('Stock',stock)+sheet('Stock History',stockHist)+'</Workbook>';
  download('TiFFOT-'+month+'.xls',xml,'application/vnd.ms-excel');toast('Excel downloaded ✓')}
 
 updateAccessUI();
 initCloud();
 </script>
-</body>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body>
 </html>
