@@ -102,7 +102,7 @@ html.viewonly #loginSwitchBtn{display:inline-block}
     <div class="sp"></div>
     <span class="sync" id="syncStatus">☁️ Connecting…</span>
     <span class="view-badge" id="viewBadge">👁 View Only</span>
-    <button class="btn white" onclick="exportExcel()">📄 Excel Export</button>
+    <button class="btn white" onclick="exportExcel()">📄 Excel Export</button> <button class="btn white" onclick="exportStockPDF()">📕 Stock PDF</button>
     <button class="btn ghost edit-only" onclick="backup()">Backup</button>
     <label class="btn ghost edit-only" style="display:inline-block">Restore<input type="file" accept=".json" hidden onchange="restore(this)"></label>
     <button class="btn" id="loginSwitchBtn" type="button" onclick="goLogin()">Login</button>
@@ -169,7 +169,7 @@ html.viewonly #loginSwitchBtn{display:inline-block}
       <label>Note<input id="mNote" placeholder="Bill no / vehicle / remark"></label>
     </div><p><button class="btn" id="stockMoveBtn">+ Save Stock In</button></p></form>
   </div>
-  <div class="card"><h2>📦 Stock</h2><p class="hint" id="stockHint"></p>
+  <div class="card"><h2>📦 Stock</h2><p><button class="btn" onclick="exportStockPDF()">📕 Stock Details PDF Download</button></p><p class="hint" id="stockHint"></p>
     <input class="searchbox" id="stockSearch" type="search" placeholder="🔍 Search item / category…" oninput="renderStock()">
     <div id="stockList"></div>
   </div>
@@ -605,6 +605,15 @@ function restore(input){if(isViewOnly())return;const f=input.files[0];if(!f)retu
 function xesc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function sheet(name,rows){return '<Worksheet ss:Name="'+name+'"><Table>'+rows.map(r=>'<Row>'+r.map(c=>{
  const num=typeof c==='number'&&isFinite(c);return '<Cell><Data ss:Type="'+(num?'Number':'String')+'">'+xesc(c)+'</Data></Cell>'}).join('')+'</Row>').join('')+'</Table></Worksheet>'}
+
+function exportStockPDF(){
+ const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const rows=(state.stockItems||[]).map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category||'')+'</td><td>'+esc(i.qty)+' '+esc(i.unit||'')+'</td><td>'+(Number(i.qty)<=0?'OUT OF STOCK':Number(i.qty)<=(i.lowAlert||10)?'LOW STOCK':'OK')+'</td></tr>').join('');
+ const hist=(state.stockHistory||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(h=>'<tr><td>'+esc(h.date)+'</td><td>'+esc(h.itemName)+'</td><td>'+(h.type==='in'?'Stock In':h.type==='out'?'Stock Out':'Corrected')+'</td><td>'+esc(h.qty)+' '+esc(h.unit||'')+'</td><td>'+esc(h.party||'')+'</td><td>'+esc(h.note||'')+'</td><td>'+esc(h.balanceAfter??'')+'</td></tr>').join('');
+ const w=window.open('','_blank');
+ w.document.write('<html><head><title>TiFFOT Stock Details</title><style>body{font-family:Arial;padding:24px}h1{color:#0a7a42}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#e8f5ee}</style></head><body><h1>TiFFOT Stock Details</h1><p>Date: '+new Date().toLocaleDateString()+'</p><h2>Current Stock</h2><table><tr><th>Item</th><th>Category</th><th>Stock</th><th>Status</th></tr>'+rows+'</table><h2>Stock History</h2><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>From / To</th><th>Note</th><th>Balance</th></tr>'+hist+'</table><script>window.onload=()=>window.print()<\/script></body></html>');
+ w.document.close();
+}
 function exportExcel(){
  const workers=[['Name','Role','Team','Daily Wage','Phone'],...state.workers.map(w=>[w.name,w.role,teamName(w.teamId),w.wage,w.phone||''])];
  const teams=[['Team','Area','Members'],...state.teams.map(t=>[t.name,t.area||'',state.workers.filter(w=>w.teamId===t.id).length])];
