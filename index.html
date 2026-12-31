@@ -79,10 +79,13 @@ html.viewonly #loginSwitchBtn{display:inline-block}
 .searchbox{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#081c13;color:var(--text);font-size:16px;margin-bottom:6px}
 .sheet-h{margin:20px 0 10px;color:#bbf7d0;font-size:17px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .totalbar{background:#14532d;border:1px solid var(--lime);border-radius:13px;padding:13px 15px;font-weight:900;font-size:18px;margin:12px 0}
-.trip-row{display:grid;grid-template-columns:34px repeat(5,1fr);gap:8px;align-items:end;margin:8px 0}
+.trip-row{border:1px solid var(--line);border-radius:13px;padding:10px;margin:10px 0;background:rgba(255,255,255,.02)}
+.trip-main{display:grid;grid-template-columns:34px repeat(5,1fr);gap:8px;align-items:end}
 .trip-row .no{font-weight:900;color:#bbf7d0;padding-bottom:12px}
+.trip-labours{margin-top:10px}.trip-labours>b{color:#bbf7d0;font-size:14px}
+.trip-labour-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .labour-row{display:flex;gap:8px;align-items:end}.labour-row label{flex:1}
-@media(max-width:760px){.trip-row{grid-template-columns:26px 1fr 1fr}.trip-row .no{padding-bottom:0}}
+@media(max-width:760px){.trip-main{grid-template-columns:26px 1fr 1fr}.trip-row .no{padding-bottom:0}.trip-labour-fields{grid-template-columns:1fr 1fr}}
 </style>
 <script>try{var _sess=JSON.parse(localStorage.getItem('tiffot_login_v1')||'null');if(!_sess)document.documentElement.classList.add('locked');else if(_sess.mode==='view')document.documentElement.classList.add('viewonly')}catch(e){document.documentElement.classList.add('locked')}</script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#052e22"><link rel="icon" href="icon-192.png"></head>
@@ -138,7 +141,7 @@ html.viewonly #loginSwitchBtn{display:inline-block}
 </div></section>
 
 <section id="tab-trips" class="panel">
-  <div class="card edit-only"><h2>Daily Trip Sheet</h2><p class="hint">TIFFOT Daily Trip Sheet pole. Ellaa field-ilum options undu — puthiyathu type cheythaal Add new aayi save aavum, next time option aayi varum.</p>
+  <div class="card edit-only"><h2>Daily Trip Sheet</h2><p class="hint">TIFFOT Daily Trip Sheet pole. Oro trip-inum separate Loading Labour names add cheyyam (different people pokkum). Ellaa field-ilum options undu — puthiyathu type cheythaal Add new aayi save aavum, next time option aayi varum.</p>
     <form id="tripForm">
     <h3 class="sheet-h">Vehicle Information</h3><div class="grid">
       <label>Date<input type="date" id="tDate" required></label>
@@ -232,7 +235,7 @@ html.viewonly #loginSwitchBtn{display:inline-block}
   </div>
 </section>
 </main>
-<footer>TiFFOT Driver &amp; Labour • Shared data auto-syncs to all phones/PCs • Works offline, syncs when internet returns • Use Backup + Excel regularly • Updated 31 Dec 2026 • Trip Sheet v2</footer>
+<footer>TiFFOT Driver &amp; Labour • Shared data auto-syncs to all phones/PCs • Works offline, syncs when internet returns • Use Backup + Excel regularly • Updated 31 Dec 2026 • Trip Sheet v3</footer>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -475,7 +478,7 @@ function fillDatalists(){
  const workerNames=state.workers.map(w=>w.name);
  fillDatalist('optTruck',optVals('truck',[...sheets.map(x=>x.truck),...state.trips.map(t=>t.vehicle)]));
  fillDatalist('optDriver',optVals('driver',[...sheets.map(x=>x.driver),...workerNames]));
- fillDatalist('optLabour',optVals('labour',[...sheets.flatMap(x=>x.labours||[]),...workerNames]));
+ fillDatalist('optLabour',optVals('labour',[...sheets.flatMap(x=>x.labours||[]),...rows.flatMap(r=>r.labours||[]),...workerNames]));
  fillDatalist('optFrom',optVals('from',[...rows.map(r=>r.from),...state.trips.map(t=>t.from)]));
  fillDatalist('optTo',optVals('to',[...rows.map(r=>r.to),...state.trips.map(t=>t.to)]));
  fillDatalist('optWaste',optVals('waste',['Plastic','Paper','Metal','Glass','E-waste','Mixed waste','Other',...rows.map(r=>r.waste),...state.trips.map(t=>t.material)]));
@@ -493,16 +496,26 @@ function labourFieldHTML(i,val){return '<div class="labour-row"><label>Loading L
  +(i>=3?'<button class="btn small danger" type="button" onclick="removeLabour(this)">Remove</button>':'')+'</div>'}
 function buildLabourFields(vals){vals=(vals&&vals.length?vals:['','','']).slice();while(vals.length<3)vals.push('');
  document.getElementById('labourFields').innerHTML=vals.map((v,i)=>labourFieldHTML(i,v)).join('')}
-function addLabour(){if(isViewOnly())return;const vals=[...document.querySelectorAll('.labourName')].map(e=>e.value);vals.push('');buildLabourFields(vals);fillDatalists();
- const els=document.querySelectorAll('.labourName');els[els.length-1].focus()}
-function removeLabour(btn){const vals=[...document.querySelectorAll('.labourName')].map(e=>e.value);
- const idx=[...document.querySelectorAll('.labour-row')].indexOf(btn.closest('.labour-row'));vals.splice(idx,1);buildLabourFields(vals);fillDatalists()}
-function buildTripRows(){let h='';for(let i=0;i<8;i++){h+='<div class="trip-row"><div class="no">'+(i+1)+'</div>'
+function addLabour(){if(isViewOnly())return;const vals=[...document.querySelectorAll('#labourFields .labourName')].map(e=>e.value);vals.push('');buildLabourFields(vals);fillDatalists();
+ const els=document.querySelectorAll('#labourFields .labourName');els[els.length-1].focus()}
+function removeLabour(btn){const vals=[...document.querySelectorAll('#labourFields .labourName')].map(e=>e.value);
+ const idx=[...document.querySelectorAll('#labourFields .labour-row')].indexOf(btn.closest('.labour-row'));vals.splice(idx,1);buildLabourFields(vals);fillDatalists()}
+function tripLabourFieldHTML(trip,i,val){return '<div class="labour-row"><label>Trip '+trip+' Labour '+(i+1)+'<input class="rLabourName" list="optLabour" placeholder="Labour name" value="'+esc(val||'')+'"></label>'
+ +(i>=3?'<button class="btn small danger" type="button" onclick="removeTripLabour(this)">Remove</button>':'')+'</div>'}
+function addTripLabour(btn){if(isViewOnly())return;const box=btn.closest('.trip-labours');const trip=box.dataset.trip;
+ const fields=box.querySelector('.trip-labour-fields');const n=fields.querySelectorAll('.rLabourName').length;
+ fields.insertAdjacentHTML('beforeend',tripLabourFieldHTML(trip,n,''));fillDatalists();
+ const els=fields.querySelectorAll('.rLabourName');els[els.length-1].focus()}
+function removeTripLabour(btn){btn.closest('.labour-row').remove()}
+function buildTripRows(){let h='';for(let i=0;i<8;i++){h+='<div class="trip-row"><div class="trip-main"><div class="no">'+(i+1)+'</div>'
  +'<label>From<input class="rFrom" list="optFrom" placeholder="From"></label>'
  +'<label>To<input class="rTo" list="optTo" placeholder="To"></label>'
  +'<label>Waste Type<input class="rWaste" list="optWaste" placeholder="Waste type"></label>'
  +'<label>Weight (KG)<input class="rWeight" type="number" min="0" step="0.1" value="0" oninput="updateSheetTotals()"></label>'
- +'<label>KM<input class="rKM" type="number" min="0" step="0.1" value="0"></label></div>'}
+ +'<label>KM<input class="rKM" type="number" min="0" step="0.1" value="0"></label></div>'
+ +'<div class="trip-labours" data-trip="'+(i+1)+'"><b>Trip '+(i+1)+' Loading Labours</b>'
+ +'<div class="trip-labour-fields">'+[0,1,2].map(j=>tripLabourFieldHTML(i+1,j,'')).join('')+'</div>'
+ +'<button class="btn small blue" type="button" onclick="addTripLabour(this)">＋ Add Labour</button></div></div>'}
  document.getElementById('tripRows').innerHTML=h}
 function updateSheetTotals(){
  const weights=[...document.querySelectorAll('.rWeight')].map(e=>num(e.value));
@@ -521,7 +534,7 @@ function renderTrips(){
  let h=sheets.map(x=>{const t=sheetTotals(x);const parts=(x.rows||[]).filter(r=>num(r.weight)>0).map(r=>fmtNum(r.weight));
   return '<div class="item"><div class="avatar">🚛</div><div class="main"><b>'+esc(x.date)+' • '+esc(x.truck||'—')+' • '+esc(x.driver||'—')+'</b>'
   +'<div class="muted">Loading Labour ('+(x.labours||[]).length+' per): '+esc((x.labours||[]).join(', ')||'—')+'</div>'
-  +'<div class="muted">'+(x.rows||[]).filter(r=>r.from||r.to||num(r.weight)).map(r=>esc(r.from||'—')+' → '+esc(r.to||'—')+' ('+esc(r.waste||'')+' '+fmtNum(r.weight)+' kg)').join(' • ')+'</div>'
+  +'<div class="muted">'+(x.rows||[]).map((r,i)=>({r,i})).filter(o=>o.r.from||o.r.to||num(o.r.weight)||(o.r.labours||[]).length).map(o=>'Trip '+(o.i+1)+': '+esc(o.r.from||'—')+' → '+esc(o.r.to||'—')+' ('+esc(o.r.waste||'')+' '+fmtNum(o.r.weight)+' kg) • Labour: '+esc((o.r.labours||[]).join(', ')||'—')).join('<br>')+'</div>'
   +'<div class="totalbar" style="font-size:15px;margin:8px 0 0">TOTAL WEIGHT (KG): '+(parts.length>1?parts.join(' + ')+' = ':'')+fmtNum(t.weight)+' kg • Total KM '+fmtNum(t.totalKM)+' • Expenses '+money(t.expenses)+'</div></div>'
   +'<button class="btn small blue" onclick="exportSheetPDF(\''+x.id+'\')">📕 PDF</button>'
   +(isViewOnly()?'':'<button class="btn small danger" onclick="delSheet(\''+x.id+'\')">Delete</button>')+'</div>'}).join('');
@@ -533,7 +546,7 @@ function delTrip(id){if(isViewOnly())return;if(confirm('Delete this trip?')){sta
 function delSheet(id){if(isViewOnly())return;if(confirm('Delete this daily trip sheet?')){state.tripSheets=state.tripSheets.filter(t=>t.id!==id);save()}}
 function exportSheetPDF(id){const x=(state.tripSheets||[]).find(t=>t.id===id);if(!x)return;const t=sheetTotals(x);
  const e=v=>esc(v??'');
- const rows=(x.rows||[]).map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+e(r.from)+'</td><td>'+e(r.to)+'</td><td>'+e(r.waste)+'</td><td>'+fmtNum(r.weight)+'</td><td>'+fmtNum(r.km)+'</td></tr>').join('');
+ const rows=(x.rows||[]).map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+e(r.from)+'</td><td>'+e(r.to)+'</td><td>'+e(r.waste)+'</td><td>'+e((r.labours||[]).join(', '))+'</td><td>'+fmtNum(r.weight)+'</td><td>'+fmtNum(r.km)+'</td></tr>').join('');
  const parts=(x.rows||[]).filter(r=>num(r.weight)>0).map(r=>fmtNum(r.weight));
  const w=window.open('','_blank');
  w.document.write('<html><head><title>TIFFOT Daily Trip Sheet</title><style>body{font-family:Arial;padding:24px;color:#111}h1{color:#0a7a42;margin-bottom:2px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #bbb;padding:8px;text-align:left}th{background:#e8f5ee}.tot{font-weight:900;background:#e8f5ee}</style></head><body>'
@@ -542,8 +555,8 @@ function exportSheetPDF(id){const x=(state.tripSheets||[]).find(t=>t.id===id);if
  +'<tr><th>Driver Name</th><td>'+e(x.driver)+'</td><th>Loading Labours ('+(x.labours||[]).length+' per)</th><td>'+e((x.labours||[]).join(', '))+'</td></tr>'
  +'<tr><th>Opening KM</th><td>'+fmtNum(x.openKM)+'</td><th>Closing KM</th><td>'+fmtNum(x.closeKM)+'</td></tr>'
  +'<tr><th>Total KM</th><td>'+fmtNum(t.totalKM)+'</td><th>Opening / Closing / Total Hour</th><td>'+fmtNum(x.openHour)+' / '+fmtNum(x.closeHour)+' / '+fmtNum(t.totalHour)+'</td></tr></table>'
- +'<h3>Trip Details</h3><table><tr><th>Trip</th><th>From</th><th>To</th><th>Waste Type</th><th>Weight (KG)</th><th>KM</th></tr>'+rows
- +'<tr class="tot"><td colspan="4">TOTAL WEIGHT (KG)'+(parts.length>1?' ('+parts.join(' + ')+')':'')+'</td><td>'+fmtNum(t.weight)+'</td><td>'+fmtNum(t.km)+'</td></tr></table>'
+ +'<h3>Trip Details</h3><table><tr><th>Trip</th><th>From</th><th>To</th><th>Waste Type</th><th>Loading Labours</th><th>Weight (KG)</th><th>KM</th></tr>'+rows
+ +'<tr class="tot"><td colspan="5">TOTAL WEIGHT (KG)'+(parts.length>1?' ('+parts.join(' + ')+')':'')+'</td><td>'+fmtNum(t.weight)+'</td><td>'+fmtNum(t.km)+'</td></tr></table>'
  +'<h3>Diesel and Expenses</h3><table><tr><th>Diesel Filled (Litres)</th><td>'+fmtNum(x.diesel)+'</td><th>Air (Rs.)</th><td>'+fmtNum(x.air)+'</td></tr>'
  +'<tr><th>Tyre Rotation (Rs.)</th><td>'+fmtNum(x.tyre)+'</td><th>Other Expense (Rs.)</th><td>'+fmtNum(x.otherExp)+'</td></tr>'
  +'<tr><th>Grease (Rs.)</th><td>'+fmtNum(x.grease)+'</td><th>Total Expenses (Rs.)</th><td>'+fmtNum(t.expenses)+'</td></tr></table>'
@@ -593,8 +606,9 @@ document.getElementById('tripForm').onsubmit=e=>{e.preventDefault();if(isViewOnl
  const v=id=>document.getElementById(id).value.trim();
  const rows=[...document.querySelectorAll('.trip-row')].map(r=>({
   from:r.querySelector('.rFrom').value.trim(),to:r.querySelector('.rTo').value.trim(),
-  waste:r.querySelector('.rWaste').value.trim(),weight:num(r.querySelector('.rWeight').value),km:num(r.querySelector('.rKM').value)}));
- const labours=[...document.querySelectorAll('.labourName')].map(el=>el.value.trim()).filter(Boolean);
+  waste:r.querySelector('.rWaste').value.trim(),weight:num(r.querySelector('.rWeight').value),km:num(r.querySelector('.rKM').value),
+  labours:[...r.querySelectorAll('.rLabourName')].map(el=>el.value.trim()).filter(Boolean)}));
+ const labours=[...document.querySelectorAll('#labourFields .labourName')].map(el=>el.value.trim()).filter(Boolean);
  const sheet={id:uid(),date:v('tDate'),truck:v('tTruck'),driver:v('tDriverName'),labours,
   openKM:num(v('tOpenKM')),closeKM:num(v('tCloseKM')),openHour:num(v('tOpenHour')),closeHour:num(v('tCloseHour')),
   rows,diesel:num(v('tDiesel')),air:num(v('tAir')),tyre:num(v('tTyre')),otherExp:num(v('tOtherExp')),grease:num(v('tGrease')),
@@ -602,7 +616,7 @@ document.getElementById('tripForm').onsubmit=e=>{e.preventDefault();if(isViewOnl
  state.tripSheets=state.tripSheets||[];state.tripSheets.push(sheet);
  rememberOpt('truck',sheet.truck);rememberOpt('driver',sheet.driver);
  labours.forEach(x=>rememberOpt('labour',x));
- rows.forEach(r=>{rememberOpt('from',r.from);rememberOpt('to',r.to);rememberOpt('waste',r.waste)});
+ rows.forEach(r=>{rememberOpt('from',r.from);rememberOpt('to',r.to);rememberOpt('waste',r.waste);(r.labours||[]).forEach(x=>rememberOpt('labour',x))});
  rememberOpt('sign',sheet.driverSign);rememberOpt('sign',sheet.supSign);
  rememberOpt('remarks',sheet.remarks);rememberOpt('checkedBy',sheet.checkedBy);
  e.target.reset();buildLabourFields();buildTripRows();updateSheetTotals();
@@ -739,9 +753,9 @@ function exportExcel(){
  const monthSheets=(state.tripSheets||[]).filter(x=>(x.date||'').startsWith(month));
  const sheetRows=[['Date','Truck Number','Driver Name','Loading Labours','Labour Count','Opening KM','Closing KM','Total KM','Opening Hour','Closing Hour','Total Hour','TOTAL WEIGHT (KG)','Diesel Filled (Litres)','Air (Rs.)','Tyre Rotation (Rs.)','Other Expense (Rs.)','Grease (Rs.)','Total Expenses (Rs.)','Driver Signature','Supervisor Signature','Remarks','Checked By','Office Date'],
    ...monthSheets.map(x=>{const t=sheetTotals(x);return[x.date,x.truck,x.driver,(x.labours||[]).join(', '),(x.labours||[]).length,num(x.openKM),num(x.closeKM),t.totalKM,num(x.openHour),num(x.closeHour),t.totalHour,t.weight,num(x.diesel),num(x.air),num(x.tyre),num(x.otherExp),num(x.grease),t.expenses,x.driverSign,x.supSign,x.remarks,x.checkedBy,x.officeDate]})];
- const detailRows=[['Date','Truck Number','Driver Name','Trip','From','To','Waste Type','Weight (KG)','KM']];
- monthSheets.forEach(x=>{(x.rows||[]).forEach((r,i)=>detailRows.push([x.date,x.truck,x.driver,i+1,r.from,r.to,r.waste,num(r.weight),num(r.km)]));
-  detailRows.push([x.date,x.truck,x.driver,'','TOTAL WEIGHT (KG)','','',sheetTotals(x).weight,sheetTotals(x).km])});
+ const detailRows=[['Date','Truck Number','Driver Name','Trip','From','To','Waste Type','Loading Labours','Labour Count','Weight (KG)','KM']];
+ monthSheets.forEach(x=>{(x.rows||[]).forEach((r,i)=>detailRows.push([x.date,x.truck,x.driver,i+1,r.from,r.to,r.waste,(r.labours||[]).join(', '),(r.labours||[]).length,num(r.weight),num(r.km)]));
+  detailRows.push([x.date,x.truck,x.driver,'','TOTAL WEIGHT (KG)','','','','',sheetTotals(x).weight,sheetTotals(x).km])});
  const stock=[['Item','Category / Material','Unit','Current Stock','Low Alert Below','Status'],
   ...state.stockItems.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>[i.name,i.category||'',i.unit,Number(i.qty),Number(i.lowAt||0),Number(i.qty)<=0?'Out of stock':isLow(i)?'Low stock':'OK'])];
  const stockHist=[['Date','Item','Type','Qty','Unit','From / To','Note','Balance After'],
