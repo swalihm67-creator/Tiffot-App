@@ -77,6 +77,12 @@ html.viewonly #loginSwitchBtn{display:inline-block}
 .badge-out{background:var(--red);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:900}
 .move-in{color:#4ade80;font-weight:900}.move-out{color:#f87171;font-weight:900}.move-adj{color:#fbbf24;font-weight:900}
 .searchbox{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#081c13;color:var(--text);font-size:16px;margin-bottom:6px}
+.sheet-h{margin:20px 0 10px;color:#bbf7d0;font-size:17px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.totalbar{background:#14532d;border:1px solid var(--lime);border-radius:13px;padding:13px 15px;font-weight:900;font-size:18px;margin:12px 0}
+.trip-row{display:grid;grid-template-columns:34px repeat(5,1fr);gap:8px;align-items:end;margin:8px 0}
+.trip-row .no{font-weight:900;color:#bbf7d0;padding-bottom:12px}
+.labour-row{display:flex;gap:8px;align-items:end}.labour-row label{flex:1}
+@media(max-width:760px){.trip-row{grid-template-columns:26px 1fr 1fr}.trip-row .no{padding-bottom:0}}
 </style>
 <script>try{var _sess=JSON.parse(localStorage.getItem('tiffot_login_v1')||'null');if(!_sess)document.documentElement.classList.add('locked');else if(_sess.mode==='view')document.documentElement.classList.add('viewonly')}catch(e){document.documentElement.classList.add('locked')}</script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#052e22"><link rel="icon" href="icon-192.png"></head>
@@ -112,16 +118,15 @@ html.viewonly #loginSwitchBtn{display:inline-block}
   <div class="stats">
     <div class="stat"><b id="stPresent">0/0</b><span>PRESENT TODAY</span></div>
     <div class="stat"><b id="stTrips">0</b><span>TRIPS THIS MONTH</span></div>
-    <div class="stat"><b id="stBalance">₹0</b><span>SALARY BALANCE</span></div>
+    <div class="stat"><b id="stWeight">0 kg</b><span>TOTAL WEIGHT THIS MONTH</span></div>
   </div>
 </div></header>
 
 <main class="wrap">
 <nav class="tabs">
   <button data-tab="attendance" class="on" onclick="showTab('attendance')">📅 Attendance</button>
-  <button data-tab="trips" onclick="showTab('trips')">🚛 Trips</button>
+  <button data-tab="trips" onclick="showTab('trips')">🚛 Daily Trip Sheet</button>
   <button data-tab="stock" onclick="showTab('stock')">📦 Stock</button>
-  <button data-tab="salary" onclick="showTab('salary')">💰 Salary</button>
   <button data-tab="workers" onclick="showTab('workers')">👥 Workers &amp; Teams</button>
 </nav>
 
@@ -133,25 +138,56 @@ html.viewonly #loginSwitchBtn{display:inline-block}
 </div></section>
 
 <section id="tab-trips" class="panel">
-  <div class="card edit-only"><h2>Add Trip</h2><p class="hint">Collection / transport trip details.</p>
-    <form id="tripForm"><div class="grid">
+  <div class="card edit-only"><h2>Daily Trip Sheet</h2><p class="hint">TIFFOT Daily Trip Sheet pole. Ellaa field-ilum options undu — puthiyathu type cheythaal Add new aayi save aavum, next time option aayi varum.</p>
+    <form id="tripForm">
+    <h3 class="sheet-h">Vehicle Information</h3><div class="grid">
       <label>Date<input type="date" id="tDate" required></label>
-      <label>Driver<select id="tDriver"></select></label>
-      <label>Vehicle No<input id="tVehicle" placeholder="KL-00-0000"></label>
-      <label>From<input id="tFrom" placeholder="Collection place"></label>
-      <label>To<input id="tTo" placeholder="Plant / destination"></label>
-      <label>Material<select id="tMaterial"><option>Plastic</option><option>Paper</option><option>Metal</option><option>Glass</option><option>E-waste</option><option>Mixed waste</option><option>Other</option></select></label>
-      <label>Weight (kg)<input type="number" min="0" step="0.1" id="tWeight" value="0"></label>
-      <label>Trip amount / allowance ₹<input type="number" min="0" step="1" id="tAmount" value="0"></label>
-    </div><p><button class="btn">+ Save Trip</button></p></form>
+      <label>Truck Number<input id="tTruck" list="optTruck" placeholder="KL-00-0000"></label>
+      <label>Driver Name<input id="tDriverName" list="optDriver" placeholder="Driver name"></label>
+    </div>
+    <h3 class="sheet-h">Loading Labours</h3>
+    <div id="labourFields" class="grid"></div>
+    <p><button class="btn small blue" type="button" onclick="addLabour()">＋ Add Labour</button></p>
+    <div class="grid">
+      <label>Opening KM<input type="number" min="0" step="0.1" id="tOpenKM" value="0" oninput="updateSheetTotals()"></label>
+      <label>Closing KM<input type="number" min="0" step="0.1" id="tCloseKM" value="0" oninput="updateSheetTotals()"></label>
+      <label>Total KM<input id="tTotalKM" readonly value="0"></label>
+      <label>Opening Hour<input type="number" min="0" step="0.1" id="tOpenHour" value="0" oninput="updateSheetTotals()"></label>
+      <label>Closing Hour<input type="number" min="0" step="0.1" id="tCloseHour" value="0" oninput="updateSheetTotals()"></label>
+      <label>Total Hour<input id="tTotalHour" readonly value="0"></label>
+    </div>
+    <h3 class="sheet-h">Trip Details</h3>
+    <div id="tripRows"></div>
+    <div class="totalbar" id="totalWeightBar">TOTAL WEIGHT (KG): 0 kg</div>
+    <h3 class="sheet-h">Diesel and Expenses</h3><div class="grid">
+      <label>Diesel Filled (Litres)<input type="number" min="0" step="0.1" id="tDiesel" value="0"></label>
+      <label>Air (Rs.)<input type="number" min="0" step="1" id="tAir" value="0" oninput="updateSheetTotals()"></label>
+      <label>Tyre Rotation (Rs.)<input type="number" min="0" step="1" id="tTyre" value="0" oninput="updateSheetTotals()"></label>
+      <label>Other Expense (Rs.)<input type="number" min="0" step="1" id="tOtherExp" value="0" oninput="updateSheetTotals()"></label>
+      <label>Grease (Rs.)<input type="number" min="0" step="1" id="tGrease" value="0" oninput="updateSheetTotals()"></label>
+      <label>Total Expenses (Rs.)<input id="tTotalExp" readonly value="0"></label>
+    </div>
+    <h3 class="sheet-h">Verification</h3><div class="grid">
+      <label>Driver Signature<input id="tDriverSign" list="optSign" placeholder="Driver name / sign"></label>
+      <label>Supervisor Signature<input id="tSupSign" list="optSign" placeholder="Supervisor name / sign"></label>
+    </div>
+    <h3 class="sheet-h">Office Use Only</h3><div class="grid">
+      <label>Remarks<input id="tRemarks" list="optRemarks" placeholder="Remarks"></label>
+      <label>Checked By<input id="tCheckedBy" list="optChecked" placeholder="Checked by"></label>
+      <label>Date<input type="date" id="tOfficeDate"></label>
+    </div>
+    <p><button class="btn">+ Save Daily Trip Sheet</button></p></form>
+    <datalist id="optTruck"></datalist><datalist id="optDriver"></datalist><datalist id="optLabour"></datalist>
+    <datalist id="optFrom"></datalist><datalist id="optTo"></datalist><datalist id="optWaste"></datalist>
+    <datalist id="optSign"></datalist><datalist id="optChecked"></datalist><datalist id="optRemarks"></datalist>
   </div>
-  <div class="card"><h2>Trips — <span class="monthLabel"></span></h2><p class="hint" id="tripHint"></p><div id="tripList"></div></div>
+  <div class="card"><h2>Daily Trip Sheets — <span class="monthLabel"></span></h2><p class="hint" id="tripHint"></p><div id="tripList"></div></div>
 </section>
 
 <section id="tab-stock" class="panel">
   <div class="card edit-only"><h2 id="stockFormTitle">Add Stock Item</h2><p class="hint">Item in godown / yard. Current stock = qty available now.</p>
     <form id="stockForm"><div class="grid">
-      <label>Item name<input id="sName" placeholder="Plastic bottles / Bags / Gloves" required></label>
+      <label>Item name<input id="sName" list="optStockName" placeholder="Plastic bottles / Bags / Gloves" required></label><datalist id="optStockName"></datalist>
       <label>Category / Material<input id="sCategory" list="stockCats" placeholder="Plastic"><datalist id="stockCats"><option>Plastic</option><option>Paper</option><option>Metal</option><option>Glass</option><option>E-waste</option><option>Mixed waste</option><option>Packing</option><option>Safety</option><option>Other</option></datalist></label>
       <label>Unit<select id="sUnit"><option value="kg">kg</option><option value="pcs">pcs</option><option value="bag">bag</option></select></label>
       <label>Current stock qty<input type="number" min="0" step="0.1" id="sQty" value="0" required></label>
@@ -165,8 +201,8 @@ html.viewonly #loginSwitchBtn{display:inline-block}
       <label>Type<select id="mType" onchange="stockMoveTypeChanged()"><option value="in">📥 Stock In</option><option value="out">📤 Stock Out</option></select></label>
       <label>Qty<input type="number" min="0.1" step="0.1" id="mQty" required placeholder="0"></label>
       <label>Date<input type="date" id="mDate" required></label>
-      <label><span id="mPartyLabel">From (came from)</span><input id="mParty" placeholder="Supplier / collection / person"></label>
-      <label>Note<input id="mNote" placeholder="Bill no / vehicle / remark"></label>
+      <label><span id="mPartyLabel">From (came from)</span><input id="mParty" list="optParty" placeholder="Supplier / collection / person"></label><datalist id="optParty"></datalist>
+      <label>Note<input id="mNote" list="optNote" placeholder="Bill no / vehicle / remark"></label><datalist id="optNote"></datalist>
     </div><p><button class="btn" id="stockMoveBtn">+ Save Stock In</button></p></form>
   </div>
   <div class="card"><h2>📦 Stock</h2><p><button class="btn" onclick="exportStockPDF()">📕 Stock Details PDF Download</button></p><p class="hint" id="stockHint"></p>
@@ -176,43 +212,27 @@ html.viewonly #loginSwitchBtn{display:inline-block}
   <div class="card"><h2>Stock History</h2><p class="hint">Latest stock in / out first.</p><div id="stockHistory"></div></div>
 </section>
 
-<section id="tab-salary" class="panel">
-  <div class="card"><h2>Salary — <span class="monthLabel"></span></h2>
-  <p class="hint">Earned = present days × daily wage + OT hours × (daily wage ÷ 8). Half day = 0.5 day. Balance = earned − paid/advance.</p>
-  <div id="salaryTable"></div></div>
-  <div class="card"><h2 id="payCardTitle">Add Payment / Advance</h2>
-    <form id="payForm" class="edit-only"><div class="grid">
-      <label>Date<input type="date" id="pDate" required></label>
-      <label>Worker<select id="pWorker"></select></label>
-      <label>Type<select id="pType"><option>Payment</option><option>Advance</option></select></label>
-      <label>Amount ₹<input type="number" min="1" step="1" id="pAmount" required></label>
-      <label>Note<input id="pNote" placeholder="Cash / UPI / bank"></label>
-    </div><p><button class="btn">+ Save Payment</button></p></form>
-    <div id="payList"></div>
-  </div>
-</section>
 
 <section id="tab-workers" class="panel">
   <div class="card"><h2>♻️ Recycling Teams</h2><p class="hint">Plastic, paper, metal teams and collection areas.</p>
     <form id="teamForm" class="edit-only"><div class="grid">
-      <label>Team name<input id="teamName" placeholder="Plastic Team" required></label>
-      <label>Collection area<input id="teamArea" placeholder="Paravur"></label>
+      <label>Team name<input id="teamName" list="optTeamName" placeholder="Plastic Team" required></label>
+      <label>Collection area<input id="teamArea" list="optArea" placeholder="Paravur"></label><datalist id="optTeamName"></datalist><datalist id="optArea"></datalist>
     </div><p><button class="btn">+ Add Team</button></p></form>
     <div id="teamList"></div>
   </div>
-  <div class="card"><h2 id="workerCardTitle">Add Worker</h2><p class="hint edit-only">Driver or labour, with daily wage.</p>
+  <div class="card"><h2 id="workerCardTitle">Add Worker</h2><p class="hint edit-only">Driver or labour.</p>
     <form id="workerForm" class="edit-only"><div class="grid">
-      <label>Name<input id="wName" placeholder="Worker name" required></label>
+      <label>Name<input id="wName" list="optWorkerName" placeholder="Worker name" required></label><datalist id="optWorkerName"></datalist>
       <label>Role<select id="wRole"><option>Driver</option><option>Labour</option></select></label>
       <label>Team<select id="wTeam"></select></label>
-      <label>Daily wage ₹<input type="number" min="0" step="1" id="wWage" value="800" required></label>
       <label>Phone<input id="wPhone" placeholder="Mobile number"></label>
     </div><p><button class="btn">+ Add Worker</button></p></form>
     <div id="workerList"></div>
   </div>
 </section>
 </main>
-<footer>TiFFOT Driver &amp; Labour • Shared data auto-syncs to all phones/PCs • Works offline, syncs when internet returns • Use Backup + Excel regularly</footer>
+<footer>TiFFOT Driver &amp; Labour • Shared data auto-syncs to all phones/PCs • Works offline, syncs when internet returns • Use Backup + Excel regularly • Updated 31 Dec 2026 • Trip Sheet v2</footer>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -225,7 +245,6 @@ function canWrite(){return !isViewOnly()&&!document.documentElement.classList.co
 function setSession(mode){ACCESS_MODE=mode;try{localStorage.setItem(LOGIN_KEY,JSON.stringify({t:Date.now(),mode:mode}))}catch(e){}}
 function updateAccessUI(){
  document.documentElement.classList.toggle('viewonly',isViewOnly());
- const pt=document.getElementById('payCardTitle');if(pt)pt.textContent=isViewOnly()?'Payments / Advances':'Add Payment / Advance';
  const wt=document.getElementById('workerCardTitle');if(wt)wt.textContent=isViewOnly()?'Workers':'Add Worker';
  if(typeof render==='function')render()}
 function enterViewOnly(){
@@ -311,9 +330,11 @@ function normalize(s){s=s&&typeof s==='object'?s:{};
  return {workers:Array.isArray(s.workers)?s.workers:[],teams:Array.isArray(s.teams)?s.teams:[],
  attendance:s.attendance&&typeof s.attendance==='object'?s.attendance:{},
  trips:Array.isArray(s.trips)?s.trips:[],payments:Array.isArray(s.payments)?s.payments:[],
+ tripSheets:Array.isArray(s.tripSheets)?s.tripSheets:[],
+ options:s.options&&typeof s.options==='object'?s.options:{},
  stockItems:Array.isArray(s.stockItems)?s.stockItems:[],stockHistory:Array.isArray(s.stockHistory)?s.stockHistory:[]}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.workers)return normalize(s)}catch(e){}
- return {workers:[],teams:[{id:uid(),name:'Plastic Team',area:'Paravur'},{id:uid(),name:'Paper Team',area:''},{id:uid(),name:'Metal Team',area:''}],attendance:{},trips:[],payments:[],stockItems:[],stockHistory:[]}}
+ return {workers:[],teams:[{id:uid(),name:'Plastic Team',area:'Paravur'},{id:uid(),name:'Paper Team',area:''},{id:uid(),name:'Metal Team',area:''}],attendance:{},trips:[],payments:[],tripSheets:[],options:{},stockItems:[],stockHistory:[]}}
 function save(){if(isViewOnly()){render();return}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}render();scheduleCloudSave()}
 
 /* ---- Firebase Firestore shared sync: one doc tiffot/sharedData, whole state as JSON ---- */
@@ -321,12 +342,14 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyAJGtKJtv93cushd5zRrWUzj2GiVx2KEZA",authDoma
 const CLIENT_ID=uid()+'-'+Math.random().toString(36).slice(2,8);
 let cloudDoc=null,cloudTimer=null,cloudReady=false,firstCloudSnapshot=true,lastRemoteMs=0,lastToastMs=0,cloudDocEmpty=false;
 function setSync(t){const el=document.getElementById('syncStatus');if(el)el.textContent=t}
-function hasData(s){return !!(s.workers.length||s.trips.length||s.payments.length||(s.stockItems&&s.stockItems.length)||(s.stockHistory&&s.stockHistory.length)||Object.keys(s.attendance).length)}
+function hasData(s){return !!(s.workers.length||s.trips.length||(s.tripSheets&&s.tripSheets.length)||s.payments.length||(s.stockItems&&s.stockItems.length)||(s.stockHistory&&s.stockHistory.length)||Object.keys(s.attendance).length)}
 function mergeStates(local,remote){ /* first-sync only: union by id so nothing already entered is lost */
  const union=(a,b)=>{const m=new Map();a.forEach(x=>m.set(x.id,x));b.forEach(x=>m.set(x.id,x));return[...m.values()]};
  return normalize({workers:union(local.workers,remote.workers),teams:union(local.teams,remote.teams),
   attendance:Object.assign({},local.attendance,remote.attendance),
   trips:union(local.trips,remote.trips),payments:union(local.payments,remote.payments),
+  tripSheets:union(local.tripSheets||[],remote.tripSheets||[]),
+  options:(()=>{const o={};[local.options||{},remote.options||{}].forEach(src=>Object.keys(src).forEach(k=>{o[k]=[...new Set([...(o[k]||[]),...(Array.isArray(src[k])?src[k]:[])])]}));return o})(),
   stockItems:union(local.stockItems||[],remote.stockItems||[]),stockHistory:union(local.stockHistory||[],remote.stockHistory||[])})}
 function scheduleCloudSave(){if(!canWrite()||!cloudDoc)return;setSync(navigator.onLine!==false?'☁️ Saving…':'📴 Offline • saved on this device');
  clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,700)}
@@ -384,11 +407,6 @@ function showTab(name){document.querySelectorAll('nav.tabs button').forEach(b=>b
 function moveMonth(d){let[y,m]=month.split('-').map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}
  month=y+'-'+String(m).padStart(2,'0');selected=month+'-01';render()}
 
-function salaryFor(w){let days=0,ot=0;monthDates().forEach(d=>{const a=att(d,w.id);
- if(a.status==='present')days+=1;if(a.status==='half')days+=0.5;ot+=Number(a.ot||0)});
- const earned=days*w.wage+ot*(w.wage/8);
- const paid=state.payments.filter(p=>p.workerId===w.id&&p.date.startsWith(month)).reduce((s,p)=>s+Number(p.amount),0);
- return{days,ot,earned,paid,balance:earned-paid}}
 
 function render(){
  const[y,m]=month.split('-').map(Number);
@@ -398,10 +416,12 @@ function render(){
  const today=iso(new Date());
  const present=state.workers.filter(w=>att(today,w.id).status==='present').length;
  document.getElementById('stPresent').textContent=present+'/'+state.workers.length;
- const trips=state.trips.filter(t=>t.date.startsWith(month));
- document.getElementById('stTrips').textContent=trips.length;
- document.getElementById('stBalance').textContent=money(state.workers.reduce((s,w)=>s+salaryFor(w).balance,0));
- renderCalendar();renderAttendance();renderTrips();renderStock();renderSalary();renderWorkers();fillSelects();
+ const sheets=(state.tripSheets||[]).filter(t=>(t.date||'').startsWith(month));
+ const legacy=state.trips.filter(t=>(t.date||'').startsWith(month));
+ document.getElementById('stTrips').textContent=sheets.reduce((n,x)=>n+(x.rows||[]).filter(r=>r.from||r.to||Number(r.weight)).length,0)+legacy.length;
+ const totKg=sheets.reduce((n,x)=>n+sheetTotals(x).weight,0)+legacy.reduce((n,t)=>n+Number(t.weight||0),0);
+ document.getElementById('stWeight').textContent=fmtNum(totKg)+' kg';
+ renderCalendar();renderAttendance();renderTrips();renderStock();renderWorkers();fillSelects();
 }
 function renderCalendar(){
  const[y,m]=month.split('-').map(Number);const first=new Date(y,m-1,1);
@@ -439,24 +459,98 @@ function setOT(wid,v){if(isViewOnly())return;const k=selected+'_'+wid;const cur=
 function markAllPresent(){if(isViewOnly())return;state.workers.forEach(w=>{const k=selected+'_'+w.id;
  state.attendance[k]={status:'present',ot:Number(att(selected,w.id).ot||0)}});save();toast('All marked present ✓')}
 
-function renderTrips(){const trips=state.trips.filter(t=>t.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
- const kg=trips.reduce((s,t)=>s+Number(t.weight||0),0),amt=trips.reduce((s,t)=>s+Number(t.amount||0),0);
- document.getElementById('tripHint').textContent=trips.length+' trips • '+kg.toLocaleString('en-IN')+' kg • '+money(amt);
- document.getElementById('tripList').innerHTML=trips.length?trips.map(t=>
-  '<div class="item"><div class="avatar">🚛</div><div class="main"><b>'+esc(t.from||'—')+' → '+esc(t.to||'—')+'</b><div class="muted">'+esc(t.date)+' • '+esc(workerName(t.driverId))+' • '+esc(t.vehicle)+' • '+esc(t.material)+' • '+Number(t.weight||0)+' kg</div></div><b>'+money(t.amount)+'</b>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delTrip(\''+t.id+'\')">Delete</button>')+'</div>').join('')
-  :'<div class="empty">No trips this month.</div>'}
-function delTrip(id){if(isViewOnly())return;if(confirm('Delete this trip?')){state.trips=state.trips.filter(t=>t.id!==id);save()}}
 
-function renderSalary(){const el=document.getElementById('salaryTable');
- if(!state.workers.length){el.innerHTML='<div class="empty">Add workers first.</div>'}
- else{let tot={earned:0,paid:0,balance:0};
-  el.innerHTML='<div style="overflow:auto"><table><tr><th>Worker</th><th>Team</th><th>Days</th><th>OT</th><th>Earned</th><th>Paid</th><th>Balance</th></tr>'
-  +state.workers.map(w=>{const s=salaryFor(w);tot.earned+=s.earned;tot.paid+=s.paid;tot.balance+=s.balance;
-   return '<tr><td><b>'+esc(w.name)+'</b><br><span class="muted">'+esc(w.role)+' • '+money(w.wage)+'/day</span></td><td>'+esc(teamName(w.teamId))+'</td><td>'+s.days+'</td><td>'+s.ot+'h</td><td>'+money(s.earned)+'</td><td>'+money(s.paid)+'</td><td><b>'+money(s.balance)+'</b></td></tr>'}).join('')
-  +'<tr><th>Total</th><th></th><th></th><th></th><th>'+money(tot.earned)+'</th><th>'+money(tot.paid)+'</th><th>'+money(tot.balance)+'</th></tr></table></div>'}
- const pays=state.payments.filter(p=>p.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
- document.getElementById('payList').innerHTML=pays.map(p=>'<div class="item"><div class="main"><b>'+esc(workerName(p.workerId))+' — '+money(p.amount)+'</b><div class="muted">'+esc(p.date)+' • '+esc(p.type)+' • '+esc(p.note)+'</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delPay(\''+p.id+'\')">Delete</button>')+'</div>').join('')}
-function delPay(id){if(isViewOnly())return;if(confirm('Delete this payment?')){state.payments=state.payments.filter(p=>p.id!==id);save()}}
+function num(v){return Number(v)||0}
+function fmtNum(n){return (Math.round(num(n)*10)/10).toLocaleString('en-IN')}
+function sheetTotals(x){const rows=x.rows||[];return{
+ weight:rows.reduce((a,r)=>a+num(r.weight),0),km:rows.reduce((a,r)=>a+num(r.km),0),
+ totalKM:Math.max(0,num(x.closeKM)-num(x.openKM)),totalHour:Math.max(0,num(x.closeHour)-num(x.openHour)),
+ expenses:num(x.air)+num(x.tyre)+num(x.otherExp)+num(x.grease)}}
+function optVals(key,derived){const set=new Set([...((state.options||{})[key]||[]),...(derived||[])].map(v=>String(v||'').trim()).filter(Boolean));return[...set].sort((a,b)=>a.localeCompare(b))}
+function rememberOpt(key,val){val=String(val||'').trim();if(!val)return;state.options=state.options||{};state.options[key]=state.options[key]||[];
+ if(!state.options[key].some(v=>v.toLowerCase()===val.toLowerCase()))state.options[key].push(val)}
+function fillDatalist(id,vals){const el=document.getElementById(id);if(el)el.innerHTML=vals.map(v=>'<option value="'+esc(v)+'"></option>').join('')}
+function fillDatalists(){
+ const sheets=state.tripSheets||[],rows=sheets.flatMap(x=>x.rows||[]);
+ const workerNames=state.workers.map(w=>w.name);
+ fillDatalist('optTruck',optVals('truck',[...sheets.map(x=>x.truck),...state.trips.map(t=>t.vehicle)]));
+ fillDatalist('optDriver',optVals('driver',[...sheets.map(x=>x.driver),...workerNames]));
+ fillDatalist('optLabour',optVals('labour',[...sheets.flatMap(x=>x.labours||[]),...workerNames]));
+ fillDatalist('optFrom',optVals('from',[...rows.map(r=>r.from),...state.trips.map(t=>t.from)]));
+ fillDatalist('optTo',optVals('to',[...rows.map(r=>r.to),...state.trips.map(t=>t.to)]));
+ fillDatalist('optWaste',optVals('waste',['Plastic','Paper','Metal','Glass','E-waste','Mixed waste','Other',...rows.map(r=>r.waste),...state.trips.map(t=>t.material)]));
+ fillDatalist('optSign',optVals('sign',[...sheets.map(x=>x.driverSign),...sheets.map(x=>x.supSign),...workerNames]));
+ fillDatalist('optChecked',optVals('checkedBy',sheets.map(x=>x.checkedBy)));
+ fillDatalist('optRemarks',optVals('remarks',sheets.map(x=>x.remarks)));
+ fillDatalist('optTeamName',optVals('team',state.teams.map(t=>t.name)));
+ fillDatalist('optArea',optVals('area',state.teams.map(t=>t.area)));
+ fillDatalist('optWorkerName',optVals('worker',workerNames));
+ fillDatalist('optStockName',optVals('stockName',state.stockItems.map(i=>i.name)));
+ fillDatalist('optParty',optVals('party',state.stockHistory.map(h=>h.party)));
+ fillDatalist('optNote',optVals('note',state.stockHistory.map(h=>h.note)));
+}
+function labourFieldHTML(i,val){return '<div class="labour-row"><label>Loading Labour '+(i+1)+'<input class="labourName" list="optLabour" placeholder="Labour name" value="'+esc(val||'')+'"></label>'
+ +(i>=3?'<button class="btn small danger" type="button" onclick="removeLabour(this)">Remove</button>':'')+'</div>'}
+function buildLabourFields(vals){vals=(vals&&vals.length?vals:['','','']).slice();while(vals.length<3)vals.push('');
+ document.getElementById('labourFields').innerHTML=vals.map((v,i)=>labourFieldHTML(i,v)).join('')}
+function addLabour(){if(isViewOnly())return;const vals=[...document.querySelectorAll('.labourName')].map(e=>e.value);vals.push('');buildLabourFields(vals);fillDatalists();
+ const els=document.querySelectorAll('.labourName');els[els.length-1].focus()}
+function removeLabour(btn){const vals=[...document.querySelectorAll('.labourName')].map(e=>e.value);
+ const idx=[...document.querySelectorAll('.labour-row')].indexOf(btn.closest('.labour-row'));vals.splice(idx,1);buildLabourFields(vals);fillDatalists()}
+function buildTripRows(){let h='';for(let i=0;i<8;i++){h+='<div class="trip-row"><div class="no">'+(i+1)+'</div>'
+ +'<label>From<input class="rFrom" list="optFrom" placeholder="From"></label>'
+ +'<label>To<input class="rTo" list="optTo" placeholder="To"></label>'
+ +'<label>Waste Type<input class="rWaste" list="optWaste" placeholder="Waste type"></label>'
+ +'<label>Weight (KG)<input class="rWeight" type="number" min="0" step="0.1" value="0" oninput="updateSheetTotals()"></label>'
+ +'<label>KM<input class="rKM" type="number" min="0" step="0.1" value="0"></label></div>'}
+ document.getElementById('tripRows').innerHTML=h}
+function updateSheetTotals(){
+ const weights=[...document.querySelectorAll('.rWeight')].map(e=>num(e.value));
+ const tot=weights.reduce((a,b)=>a+b,0);
+ const parts=weights.filter(w=>w>0).map(fmtNum);
+ document.getElementById('totalWeightBar').textContent='TOTAL WEIGHT (KG): '+(parts.length>1?parts.join(' + ')+' = ':'')+fmtNum(tot)+' kg';
+ document.getElementById('tTotalKM').value=fmtNum(Math.max(0,num(document.getElementById('tCloseKM').value)-num(document.getElementById('tOpenKM').value)));
+ document.getElementById('tTotalHour').value=fmtNum(Math.max(0,num(document.getElementById('tCloseHour').value)-num(document.getElementById('tOpenHour').value)));
+ document.getElementById('tTotalExp').value=fmtNum(num(document.getElementById('tAir').value)+num(document.getElementById('tTyre').value)+num(document.getElementById('tOtherExp').value)+num(document.getElementById('tGrease').value));
+}
+function renderTrips(){
+ const sheets=(state.tripSheets||[]).filter(t=>(t.date||'').startsWith(month)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const legacy=state.trips.filter(t=>(t.date||'').startsWith(month)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const totKg=sheets.reduce((n,x)=>n+sheetTotals(x).weight,0)+legacy.reduce((n,t)=>n+num(t.weight),0);
+ document.getElementById('tripHint').textContent=sheets.length+' trip sheets • TOTAL WEIGHT '+fmtNum(totKg)+' kg';
+ let h=sheets.map(x=>{const t=sheetTotals(x);const parts=(x.rows||[]).filter(r=>num(r.weight)>0).map(r=>fmtNum(r.weight));
+  return '<div class="item"><div class="avatar">🚛</div><div class="main"><b>'+esc(x.date)+' • '+esc(x.truck||'—')+' • '+esc(x.driver||'—')+'</b>'
+  +'<div class="muted">Loading Labour ('+(x.labours||[]).length+' per): '+esc((x.labours||[]).join(', ')||'—')+'</div>'
+  +'<div class="muted">'+(x.rows||[]).filter(r=>r.from||r.to||num(r.weight)).map(r=>esc(r.from||'—')+' → '+esc(r.to||'—')+' ('+esc(r.waste||'')+' '+fmtNum(r.weight)+' kg)').join(' • ')+'</div>'
+  +'<div class="totalbar" style="font-size:15px;margin:8px 0 0">TOTAL WEIGHT (KG): '+(parts.length>1?parts.join(' + ')+' = ':'')+fmtNum(t.weight)+' kg • Total KM '+fmtNum(t.totalKM)+' • Expenses '+money(t.expenses)+'</div></div>'
+  +'<button class="btn small blue" onclick="exportSheetPDF(\''+x.id+'\')">📕 PDF</button>'
+  +(isViewOnly()?'':'<button class="btn small danger" onclick="delSheet(\''+x.id+'\')">Delete</button>')+'</div>'}).join('');
+ if(legacy.length)h+='<h3 class="teamhead">Old Trips</h3>'+legacy.map(t=>
+  '<div class="item"><div class="avatar">🚛</div><div class="main"><b>'+esc(t.from||'—')+' → '+esc(t.to||'—')+'</b><div class="muted">'+esc(t.date)+' • '+esc(workerName(t.driverId))+' • '+esc(t.vehicle||'')+' • '+esc(t.material||'')+' • '+fmtNum(t.weight)+' kg</div></div>'
+  +(isViewOnly()?'':'<button class="btn small danger" onclick="delTrip(\''+t.id+'\')">Delete</button>')+'</div>').join('');
+ document.getElementById('tripList').innerHTML=h||'<div class="empty">No daily trip sheets this month.</div>'}
+function delTrip(id){if(isViewOnly())return;if(confirm('Delete this trip?')){state.trips=state.trips.filter(t=>t.id!==id);save()}}
+function delSheet(id){if(isViewOnly())return;if(confirm('Delete this daily trip sheet?')){state.tripSheets=state.tripSheets.filter(t=>t.id!==id);save()}}
+function exportSheetPDF(id){const x=(state.tripSheets||[]).find(t=>t.id===id);if(!x)return;const t=sheetTotals(x);
+ const e=v=>esc(v??'');
+ const rows=(x.rows||[]).map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+e(r.from)+'</td><td>'+e(r.to)+'</td><td>'+e(r.waste)+'</td><td>'+fmtNum(r.weight)+'</td><td>'+fmtNum(r.km)+'</td></tr>').join('');
+ const parts=(x.rows||[]).filter(r=>num(r.weight)>0).map(r=>fmtNum(r.weight));
+ const w=window.open('','_blank');
+ w.document.write('<html><head><title>TIFFOT Daily Trip Sheet</title><style>body{font-family:Arial;padding:24px;color:#111}h1{color:#0a7a42;margin-bottom:2px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #bbb;padding:8px;text-align:left}th{background:#e8f5ee}.tot{font-weight:900;background:#e8f5ee}</style></head><body>'
+ +'<h1>TIFFOT PRIVATE LIMITED</h1><h2>DAILY TRIP SHEET</h2>'
+ +'<table><tr><th>Date</th><td>'+e(x.date)+'</td><th>Truck Number</th><td>'+e(x.truck)+'</td></tr>'
+ +'<tr><th>Driver Name</th><td>'+e(x.driver)+'</td><th>Loading Labours ('+(x.labours||[]).length+' per)</th><td>'+e((x.labours||[]).join(', '))+'</td></tr>'
+ +'<tr><th>Opening KM</th><td>'+fmtNum(x.openKM)+'</td><th>Closing KM</th><td>'+fmtNum(x.closeKM)+'</td></tr>'
+ +'<tr><th>Total KM</th><td>'+fmtNum(t.totalKM)+'</td><th>Opening / Closing / Total Hour</th><td>'+fmtNum(x.openHour)+' / '+fmtNum(x.closeHour)+' / '+fmtNum(t.totalHour)+'</td></tr></table>'
+ +'<h3>Trip Details</h3><table><tr><th>Trip</th><th>From</th><th>To</th><th>Waste Type</th><th>Weight (KG)</th><th>KM</th></tr>'+rows
+ +'<tr class="tot"><td colspan="4">TOTAL WEIGHT (KG)'+(parts.length>1?' ('+parts.join(' + ')+')':'')+'</td><td>'+fmtNum(t.weight)+'</td><td>'+fmtNum(t.km)+'</td></tr></table>'
+ +'<h3>Diesel and Expenses</h3><table><tr><th>Diesel Filled (Litres)</th><td>'+fmtNum(x.diesel)+'</td><th>Air (Rs.)</th><td>'+fmtNum(x.air)+'</td></tr>'
+ +'<tr><th>Tyre Rotation (Rs.)</th><td>'+fmtNum(x.tyre)+'</td><th>Other Expense (Rs.)</th><td>'+fmtNum(x.otherExp)+'</td></tr>'
+ +'<tr><th>Grease (Rs.)</th><td>'+fmtNum(x.grease)+'</td><th>Total Expenses (Rs.)</th><td>'+fmtNum(t.expenses)+'</td></tr></table>'
+ +'<h3>Verification</h3><table><tr><th>Driver Signature</th><td>'+e(x.driverSign)+'</td><th>Supervisor Signature</th><td>'+e(x.supSign)+'</td></tr></table>'
+ +'<h3>Office Use Only</h3><table><tr><th>Remarks</th><td>'+e(x.remarks)+'</td><th>Checked By</th><td>'+e(x.checkedBy)+'</td><th>Date</th><td>'+e(x.officeDate)+'</td></tr></table>'
+ +'<script>window.onload=()=>window.print()<\/script></body></html>');
+ w.document.close()}
 
 function renderWorkers(){
  document.getElementById('teamList').innerHTML=state.teams.length?state.teams.map(t=>{
@@ -465,27 +559,26 @@ function renderWorkers(){
   return '<div class="item"><div class="avatar">♻️</div><div class="main"><b>'+esc(t.name)+'</b><div class="muted">'+esc(t.area||'—')+' • '+ws.length+' members • '+present+' present today</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delTeam(\''+t.id+'\')">Delete</button>')+'</div>'}).join('')
   :'<div class="empty">No teams yet.</div>';
  document.getElementById('workerList').innerHTML=state.workers.length?state.workers.map(w=>
-  '<div class="item"><div class="avatar">'+esc(w.name[0]||'?')+'</div><div class="main"><b>'+esc(w.name)+'</b><div class="muted">'+esc(w.role)+' • '+esc(teamName(w.teamId))+' • '+money(w.wage)+'/day'+(w.phone?' • '+esc(w.phone):'')+'</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delWorker(\''+w.id+'\')">Delete</button>')+'</div>').join('')
+  '<div class="item"><div class="avatar">'+esc(w.name[0]||'?')+'</div><div class="main"><b>'+esc(w.name)+'</b><div class="muted">'+esc(w.role)+' • '+esc(teamName(w.teamId))+(w.phone?' • '+esc(w.phone):'')+'</div></div>'+(isViewOnly()?'':'<button class="btn small danger" onclick="delWorker(\''+w.id+'\')">Delete</button>')+'</div>').join('')
   :'<div class="empty">No workers yet. Add driver / labour above.</div>'}
 function delTeam(id){if(isViewOnly())return;if(confirm('Delete team? Workers will move to No team.')){state.teams=state.teams.filter(t=>t.id!==id);
  state.workers.forEach(w=>{if(w.teamId===id)w.teamId=''});save()}}
-function delWorker(id){if(isViewOnly())return;if(confirm('Delete worker and their attendance/payments?')){state.workers=state.workers.filter(w=>w.id!==id);
+function delWorker(id){if(isViewOnly())return;if(confirm('Delete worker and their attendance?')){state.workers=state.workers.filter(w=>w.id!==id);
  Object.keys(state.attendance).forEach(k=>{if(k.endsWith('_'+id))delete state.attendance[k]});
- state.payments=state.payments.filter(p=>p.workerId!==id);save()}}
+ save()}}
 
 function fillSelects(){
- const keep={};['wTeam','tDriver','pWorker','mItem'].forEach(id=>keep[id]=document.getElementById(id).value);
+ const keep=document.getElementById('wTeam').value;
  document.getElementById('wTeam').innerHTML='<option value="">No team</option>'+state.teams.map(t=>'<option value="'+t.id+'">'+esc(teamName(t.id))+'</option>').join('');
- const drivers=state.workers.filter(w=>w.role==='Driver');const list=drivers.length?drivers:state.workers;
- document.getElementById('tDriver').innerHTML=list.map(w=>'<option value="'+w.id+'">'+esc(w.name)+'</option>').join('')||'<option value="">Add driver first</option>';
- document.getElementById('pWorker').innerHTML=state.workers.map(w=>'<option value="'+w.id+'">'+esc(w.name)+'</option>').join('')||'<option value="">Add worker first</option>';
+ if(keep&&[...document.getElementById('wTeam').options].some(o=>o.value===keep))document.getElementById('wTeam').value=keep;
  const today=iso(new Date());
  if(!document.getElementById('tDate').value)document.getElementById('tDate').value=today;
- if(!document.getElementById('pDate').value)document.getElementById('pDate').value=today;
+ if(!document.getElementById('tOfficeDate').value)document.getElementById('tOfficeDate').value=today;
+ const mKeep=document.getElementById('mItem').value;
  document.getElementById('mItem').innerHTML=state.stockItems.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+fmtQty(i.qty)+' '+esc(i.unit)+')</option>').join('')||'<option value="">Add stock item first</option>';
+ if(mKeep&&[...document.getElementById('mItem').options].some(o=>o.value===mKeep))document.getElementById('mItem').value=mKeep;
  if(!document.getElementById('mDate').value)document.getElementById('mDate').value=today;
- ['wTeam','tDriver','pWorker','mItem'].forEach(id=>{const el=document.getElementById(id);
-  if(keep[id]&&[...el.options].some(o=>o.value===keep[id]))el.value=keep[id]});
+ fillDatalists();
 }
 
 document.getElementById('teamForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
@@ -494,17 +587,27 @@ document.getElementById('teamForm').onsubmit=e=>{e.preventDefault();if(isViewOnl
 function teamNameInput(){return document.getElementById('teamName').value.trim()}
 document.getElementById('workerForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
  state.workers.push({id:uid(),name:document.getElementById('wName').value.trim(),role:document.getElementById('wRole').value,
- teamId:document.getElementById('wTeam').value,wage:Number(document.getElementById('wWage').value)||0,phone:document.getElementById('wPhone').value.trim()});
- e.target.reset();document.getElementById('wWage').value=800;save();toast('Worker added ✓')};
+ teamId:document.getElementById('wTeam').value,phone:document.getElementById('wPhone').value.trim()});
+ e.target.reset();save();toast('Worker added ✓')};
 document.getElementById('tripForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
- state.trips.push({id:uid(),date:document.getElementById('tDate').value,driverId:document.getElementById('tDriver').value,
- vehicle:document.getElementById('tVehicle').value.trim(),from:document.getElementById('tFrom').value.trim(),to:document.getElementById('tTo').value.trim(),
- material:document.getElementById('tMaterial').value,weight:Number(document.getElementById('tWeight').value)||0,amount:Number(document.getElementById('tAmount').value)||0});
- e.target.reset();save();toast('Trip saved ✓')};
-document.getElementById('payForm').onsubmit=e=>{e.preventDefault();if(isViewOnly())return;
- state.payments.push({id:uid(),date:document.getElementById('pDate').value,workerId:document.getElementById('pWorker').value,
- type:document.getElementById('pType').value,amount:Number(document.getElementById('pAmount').value)||0,note:document.getElementById('pNote').value.trim()});
- e.target.reset();save();toast('Payment saved ✓')};
+ const v=id=>document.getElementById(id).value.trim();
+ const rows=[...document.querySelectorAll('.trip-row')].map(r=>({
+  from:r.querySelector('.rFrom').value.trim(),to:r.querySelector('.rTo').value.trim(),
+  waste:r.querySelector('.rWaste').value.trim(),weight:num(r.querySelector('.rWeight').value),km:num(r.querySelector('.rKM').value)}));
+ const labours=[...document.querySelectorAll('.labourName')].map(el=>el.value.trim()).filter(Boolean);
+ const sheet={id:uid(),date:v('tDate'),truck:v('tTruck'),driver:v('tDriverName'),labours,
+  openKM:num(v('tOpenKM')),closeKM:num(v('tCloseKM')),openHour:num(v('tOpenHour')),closeHour:num(v('tCloseHour')),
+  rows,diesel:num(v('tDiesel')),air:num(v('tAir')),tyre:num(v('tTyre')),otherExp:num(v('tOtherExp')),grease:num(v('tGrease')),
+  driverSign:v('tDriverSign'),supSign:v('tSupSign'),remarks:v('tRemarks'),checkedBy:v('tCheckedBy'),officeDate:v('tOfficeDate')};
+ state.tripSheets=state.tripSheets||[];state.tripSheets.push(sheet);
+ rememberOpt('truck',sheet.truck);rememberOpt('driver',sheet.driver);
+ labours.forEach(x=>rememberOpt('labour',x));
+ rows.forEach(r=>{rememberOpt('from',r.from);rememberOpt('to',r.to);rememberOpt('waste',r.waste)});
+ rememberOpt('sign',sheet.driverSign);rememberOpt('sign',sheet.supSign);
+ rememberOpt('remarks',sheet.remarks);rememberOpt('checkedBy',sheet.checkedBy);
+ e.target.reset();buildLabourFields();buildTripRows();updateSheetTotals();
+ document.getElementById('tDate').value=iso(new Date());document.getElementById('tOfficeDate').value=iso(new Date());
+ save();toast('Daily Trip Sheet saved ✓ Total Weight '+fmtNum(sheetTotals(sheet).weight)+' kg')};
 
 
 /* ---- Stock ---- */
@@ -608,32 +711,47 @@ function sheet(name,rows){return '<Worksheet ss:Name="'+name+'"><Table>'+rows.ma
 
 function exportStockPDF(){
  const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
- const rows=(state.stockItems||[]).map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category||'')+'</td><td>'+esc(i.qty)+' '+esc(i.unit||'')+'</td><td>'+(Number(i.qty)<=0?'OUT OF STOCK':Number(i.qty)<=(i.lowAlert||10)?'LOW STOCK':'OK')+'</td></tr>').join('');
+ const items=(state.stockItems||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+ const grand=items.reduce((a,i)=>a+num(i.qty),0);
+ const byUnit={};items.forEach(i=>{byUnit[i.unit||'']=(byUnit[i.unit||'']||0)+num(i.qty)});
+ const unitTxt=Object.keys(byUnit).map(u=>fmtQty(byUnit[u])+' '+esc(u)).join(' • ');
+ const totIn=(state.stockHistory||[]).filter(h=>h.type==='in').reduce((a,h)=>a+num(h.qty),0);
+ const totOut=(state.stockHistory||[]).filter(h=>h.type==='out').reduce((a,h)=>a+num(h.qty),0);
+ const rows=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category||'')+'</td><td>'+fmtQty(i.qty)+' '+esc(i.unit||'')+'</td><td>'+(num(i.qty)<=0?'OUT OF STOCK':isLow(i)?'LOW STOCK':'OK')+'</td></tr>').join('');
  const hist=(state.stockHistory||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(h=>'<tr><td>'+esc(h.date)+'</td><td>'+esc(h.itemName)+'</td><td>'+(h.type==='in'?'Stock In':h.type==='out'?'Stock Out':'Corrected')+'</td><td>'+esc(h.qty)+' '+esc(h.unit||'')+'</td><td>'+esc(h.party||'')+'</td><td>'+esc(h.note||'')+'</td><td>'+esc(h.balanceAfter??'')+'</td></tr>').join('');
  const w=window.open('','_blank');
- w.document.write('<html><head><title>TiFFOT Stock Details</title><style>body{font-family:Arial;padding:24px}h1{color:#0a7a42}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#e8f5ee}</style></head><body><h1>TiFFOT Stock Details</h1><p>Date: '+new Date().toLocaleDateString()+'</p><h2>Current Stock</h2><table><tr><th>Item</th><th>Category</th><th>Stock</th><th>Status</th></tr>'+rows+'</table><h2>Stock History</h2><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>From / To</th><th>Note</th><th>Balance</th></tr>'+hist+'</table><script>window.onload=()=>window.print()<\/script></body></html>');
+ w.document.write('<html><head><title>TiFFOT Stock Details</title><style>body{font-family:Arial;padding:24px}h1{color:#0a7a42}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#e8f5ee}.tot{font-weight:900;background:#e8f5ee;font-size:17px}</style></head><body><h1>TiFFOT Stock Details</h1><p>Date: '+new Date().toLocaleDateString()+'</p>'
+ +'<h2>TOTAL STOCK SUMMARY</h2><table><tr class="tot"><td>TOTAL STOCK</td><td>'+fmtQty(grand)+' ('+unitTxt+')</td></tr>'
+ +'<tr><td>Total Stock In</td><td>'+fmtQty(totIn)+'</td></tr><tr><td>Total Stock Out</td><td>'+fmtQty(totOut)+'</td></tr>'
+ +'<tr><td>Total Items</td><td>'+items.length+'</td></tr></table>'
+ +'<h2>Current Stock</h2><table><tr><th>Item</th><th>Category</th><th>Stock</th><th>Status</th></tr>'+rows
+ +'<tr class="tot"><td colspan="2">TOTAL STOCK</td><td>'+fmtQty(grand)+' ('+unitTxt+')</td><td></td></tr></table>'
+ +'<h2>Stock History</h2><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>From / To</th><th>Note</th><th>Balance</th></tr>'+hist+'</table><script>window.onload=()=>window.print()<\/script></body></html>');
  w.document.close();
 }
 function exportExcel(){
- const workers=[['Name','Role','Team','Daily Wage','Phone'],...state.workers.map(w=>[w.name,w.role,teamName(w.teamId),w.wage,w.phone||''])];
+ const workers=[['Name','Role','Team','Phone'],...state.workers.map(w=>[w.name,w.role,teamName(w.teamId),w.phone||''])];
  const teams=[['Team','Area','Members'],...state.teams.map(t=>[t.name,t.area||'',state.workers.filter(w=>w.teamId===t.id).length])];
  const attRows=[['Date','Worker','Role','Team','Status','OT Hours']];
  monthDates().forEach(d=>state.workers.forEach(w=>{const a=att(d,w.id);if(a.status)attRows.push([d,w.name,w.role,teamName(w.teamId),a.status,Number(a.ot||0)])}));
  const trips=[['Date','Driver','Vehicle','From','To','Material','Weight kg','Amount'],
-  ...state.trips.filter(t=>t.date.startsWith(month)).map(t=>[t.date,workerName(t.driverId),t.vehicle,t.from,t.to,t.material,Number(t.weight||0),Number(t.amount||0)])];
- const salary=[['Worker','Role','Team','Daily Wage','Days','OT Hours','Earned','Paid','Balance'],
-  ...state.workers.map(w=>{const s=salaryFor(w);return[w.name,w.role,teamName(w.teamId),w.wage,s.days,s.ot,Math.round(s.earned),Math.round(s.paid),Math.round(s.balance)]})];
- const pays=[['Date','Worker','Type','Amount','Note'],
-  ...state.payments.filter(p=>p.date.startsWith(month)).map(p=>[p.date,workerName(p.workerId),p.type,Number(p.amount),p.note||''])];
+   ...state.trips.filter(t=>(t.date||'').startsWith(month)).map(t=>[t.date,workerName(t.driverId),t.vehicle,t.from,t.to,t.material,num(t.weight),num(t.amount)])];
+ const monthSheets=(state.tripSheets||[]).filter(x=>(x.date||'').startsWith(month));
+ const sheetRows=[['Date','Truck Number','Driver Name','Loading Labours','Labour Count','Opening KM','Closing KM','Total KM','Opening Hour','Closing Hour','Total Hour','TOTAL WEIGHT (KG)','Diesel Filled (Litres)','Air (Rs.)','Tyre Rotation (Rs.)','Other Expense (Rs.)','Grease (Rs.)','Total Expenses (Rs.)','Driver Signature','Supervisor Signature','Remarks','Checked By','Office Date'],
+   ...monthSheets.map(x=>{const t=sheetTotals(x);return[x.date,x.truck,x.driver,(x.labours||[]).join(', '),(x.labours||[]).length,num(x.openKM),num(x.closeKM),t.totalKM,num(x.openHour),num(x.closeHour),t.totalHour,t.weight,num(x.diesel),num(x.air),num(x.tyre),num(x.otherExp),num(x.grease),t.expenses,x.driverSign,x.supSign,x.remarks,x.checkedBy,x.officeDate]})];
+ const detailRows=[['Date','Truck Number','Driver Name','Trip','From','To','Waste Type','Weight (KG)','KM']];
+ monthSheets.forEach(x=>{(x.rows||[]).forEach((r,i)=>detailRows.push([x.date,x.truck,x.driver,i+1,r.from,r.to,r.waste,num(r.weight),num(r.km)]));
+  detailRows.push([x.date,x.truck,x.driver,'','TOTAL WEIGHT (KG)','','',sheetTotals(x).weight,sheetTotals(x).km])});
  const stock=[['Item','Category / Material','Unit','Current Stock','Low Alert Below','Status'],
   ...state.stockItems.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>[i.name,i.category||'',i.unit,Number(i.qty),Number(i.lowAt||0),Number(i.qty)<=0?'Out of stock':isLow(i)?'Low stock':'OK'])];
  const stockHist=[['Date','Item','Type','Qty','Unit','From / To','Note','Balance After'],
   ...state.stockHistory.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(h=>[h.date,h.itemName,h.type==='in'?'Stock In':h.type==='out'?'Stock Out':'Corrected',Number(h.qty),h.unit||'',h.party||'',h.note||'',h.balanceAfter??''])];
  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
   +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
-  +sheet('Workers',workers)+sheet('Teams',teams)+sheet('Attendance',attRows)+sheet('Trips',trips)+sheet('Salary',salary)+sheet('Payments',pays)+sheet('Stock',stock)+sheet('Stock History',stockHist)+'</Workbook>';
+  +sheet('Workers',workers)+sheet('Teams',teams)+sheet('Attendance',attRows)+sheet('Daily Trip Sheets',sheetRows)+sheet('Trip Details',detailRows)+sheet('Old Trips',trips)+sheet('Stock',stock)+sheet('Stock History',stockHist)+'</Workbook>';
  download('TiFFOT-'+month+'.xls',xml,'application/vnd.ms-excel');toast('Excel downloaded ✓')}
 
+buildLabourFields();buildTripRows();updateSheetTotals();
 updateAccessUI();
 initCloud();
 </script>
